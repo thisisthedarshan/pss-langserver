@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A doxygen walker (`src/walker/doxygen.ts`) that reads a declaration's doc comment into its brief, details, parameters (with direction, `@default` and `@range`), template parameters, return value, `@see` links, deprecation and other tags, in both `@` and `\` forms. Plain comments are read too, marked as not doxygen.
 - Error recovery for partly typed code: when an unfinished statement makes the parser lose the structure of the whole file, the walker blanks that statement out and parses again, so the file's components, actions and locals stay available while typing, and reports the unfinished statement itself.
 
+### Deprecated
+
+- The ANTLR grammar (`src/grammar/antlr/`), its generated parser (`src/grammar/pss*.ts`, `src/grammar/doxygen*.ts`) and the parser built on it (`src/parser/`). They are replaced by the Tree-sitter grammar and the walkers, and kept as a reference until the language server has moved over.
+
 ## [0.4.2] - 2025-05-14
 
 ### Fixed

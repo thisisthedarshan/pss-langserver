@@ -13,6 +13,12 @@
  * not, see <https://www.gnu.org/licenses/>.
  */
 
+/*
+ * DEPRECATED: this ANTLR grammar is no longer developed. The language server
+ * is moving to the Tree-sitter grammar in src/grammar/treesitter/ and the
+ * walkers in src/walker/. It is kept as a reference until the move is done.
+ */
+
 grammar component_declaration;
 options {tokenVocab=pssLex;}
 

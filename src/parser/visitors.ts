@@ -14,6 +14,12 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+
+/**
+ * @deprecated The ANTLR-based parser is being replaced by the Tree-sitter
+ * grammar (src/grammar/treesitter/) and the walkers in src/walker/. This file
+ * is kept as a reference until the language server has moved over.
+ */
 import { CharStream, CommonTokenStream, ParserRuleContext, Token } from "antlr4";
 import pssVisitor from "../grammar/pssVisitor";
 import { Action_declarationContext, Component_declarationContext, Data_declarationContext, Data_instantiationContext, Enum_declarationContext, Enum_itemContext, Function_declContext, IdentifierContext, Procedural_functionContext, Pss_entryContext } from "../grammar/pss";

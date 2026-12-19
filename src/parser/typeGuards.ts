@@ -15,6 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+/**
+ * @deprecated The ANTLR-based parser is being replaced by the Tree-sitter
+ * grammar (src/grammar/treesitter/) and the walkers in src/walker/. This file
+ * is kept as a reference until the language server has moved over.
+ */
+
 import { PSSNode } from "../definitions/dataTypes";
 
 
