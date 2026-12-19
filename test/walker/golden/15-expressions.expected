@@ -1,0 +1,44 @@
+scope file [1:1-34:1]
+  package expr_pkg @3:9 iface#0 [3:1-33:2]
+  scope package of package expr_pkg pkg=expr_pkg [3:1-33:2]
+    constField DEC @4:13 {const} : int = `42` (= 42n) iface#1 [4:3-4:22]
+    constField HEX @5:13 {const} : int = `0x1F` (= 31n) iface#2 [5:3-5:24]
+    constField BIN @6:13 {const} : int = `0b1010_1010` (= 170n) iface#3 [6:3-6:31]
+    constField OCT @7:13 {const} : int = `017` (= 15n) iface#4 [7:3-7:23]
+    constField BASED @8:16 {const} : bit[8] = `8'hFF` (= 255n) iface#5 [8:3-8:30]
+    constField SIGNED @9:13 {const} : int = `'sd12` (= 12n) iface#6 [9:3-9:28]
+    constField F @10:17 {const} : float64 = `2.5e3` (= 2500) iface#7 [10:3-10:27]
+    constField T @11:14 {const} : bool = `true` (= true) iface#8 [11:3-11:23]
+    constField S @12:16 {const} : string = `"a\tb"` (= "a\tb") iface#9 [12:3-12:27]
+    constField NEG @13:13 {const} : int = `-5` (= -5n) iface#10 [13:3-13:22]
+    constField NOT @14:13 {const} : int = `~0` (= -1n) iface#11 [14:3-14:22]
+    constField LNOT @15:14 {const} : bool = `!false` (= true) iface#12 [15:3-15:28]
+    constField ARITH @16:13 {const} : int = `(1 + 2) * 3 - 4 / 2 % 3` (= 7n) iface#13 [16:3-16:45]
+    constField POW @17:13 {const} : int = `2 ** 10` (= 1024n) iface#14 [17:3-17:27]
+    constField SHIFT @18:13 {const} : int = `1 << 4 >> 1` (= 8n) iface#15 [18:3-18:33]
+    constField BITS @19:13 {const} : int = `6 & 3 | 8 ^ 1` (= 11n) iface#16 [19:3-19:34]
+    constField CMP @20:14 {const} : bool = `3 >= 2 && 1 != 2 || false` (= true) iface#17 [20:3-20:46]
+    constField COND @21:13 {const} : int = `DEC > 40 ? 1 : 2` iface#18 [21:3-21:37]
+    ref DEC READ @21:20
+    constField PICK @22:13 {const} : int = `1 > 0 ? 10 : 20` (= 10n) iface#19 [22:3-22:36]
+    constField REF @23:13 {const} : int = `DEC + 1` iface#20 [23:3-23:27]
+    ref DEC READ @23:19
+    constField CAT @24:16 {const} : string = `"ab" + "cd"` (= "abcd") iface#21 [24:3-24:34]
+    constField DIV0 @25:13 {const} : int = `1 / 0` iface#22 [25:3-25:26]
+    struct point_s @27:10 (struct) iface#23 [27:3-27:35]
+    scope struct(struct) of struct point_s pkg=expr_pkg [27:3-27:35]
+      field x @27:24 : int iface#24 [27:20-27:26]
+      field y @27:31 : int iface#25 [27:27-27:33]
+    constField ORIGIN @28:17 {const} : point_s = `{.x = 0, .y = DEC}` iface#26 [28:3-28:45]
+    ref point_s TYPE @28:9
+    ref x INIT_FIELD @28:28
+    ref y INIT_FIELD @28:36
+    ref DEC READ @28:40
+    constField L @29:19 {const} : list<int> = `{1, 2, 3}` iface#27 [29:3-29:33]
+    constField M @30:26 {const} : map<string,int> = `{"a": 1, "b": 2}` iface#28 [30:3-30:47]
+    constField CAST @31:13 {const} : int = `(int)T` iface#29 [31:3-31:27]
+    ref T READ @31:25
+    constField IN @32:14 {const} : bool = `DEC in [40..50]` iface#30 [32:3-32:35]
+    ref DEC READ @32:19
+assign x@28:28 init `0` (= 0n) in package
+assign y@28:36 init `DEC` in package

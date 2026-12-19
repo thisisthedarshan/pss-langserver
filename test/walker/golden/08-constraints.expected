@@ -1,0 +1,52 @@
+scope file [1:1-27:1]
+  struct item_s @3:8 (struct) iface#0 [3:1-26:2]
+  scope struct(struct) of struct item_s [3:1-26:2]
+    field a @4:15 {rand} : bit[8] iface#1 [4:3-4:17]
+    field b @5:15 {rand} : bit[8] iface#2 [5:3-5:17]
+    field vals @6:12 {rand} : int dims `4` (= 4n) iface#3 [6:3-6:20]
+    field en @7:13 {rand} : bool iface#4 [7:3-7:16]
+    scope constraint [9:3-9:20]
+      ref a READ {constraint} @9:14
+      ref b READ {constraint} @9:18
+    constraint order_c @10:14 iface#5 [10:3-10:40]
+    scope constraint of constraint order_c [10:3-10:40]
+      ref a READ {constraint} @10:24
+      ref b READ {constraint} @10:28
+      ref b READ {constraint} @10:31
+    constraint small_c @11:22 {dynamic} iface#6 [11:3-11:40]
+    scope constraint of constraint small_c [11:3-11:40]
+      ref a READ {constraint} @11:32
+    scope constraint [12:3-23:4]
+      ref a WRITE {constraint} @13:13
+      ref b WRITE {constraint} @14:21
+      ref b READ {constraint} @15:10
+      ref a READ {constraint} @16:5
+      ref en READ {constraint} @17:5
+      ref a READ {constraint} @17:11
+      ref en READ {constraint} @18:9
+      ref b READ {constraint} @18:15
+      ref b READ {constraint} @18:31
+      scope foreach [19:5-19:37]
+        iterator v @19:14 = `vals` local [19:14-19:15]
+        index i @19:23 = `vals` local [19:23-19:24]
+        ref v READ {constraint} @19:29
+        ref i READ {constraint} @19:33
+      ref vals READ {constraint} @19:18
+      scope foreach [20:5-20:47]
+        iterator it @20:13 : item_s local [20:13-20:15]
+        ref it.a READ {constraint} @20:36,20:39
+      ref item_s TYPE {constraint} @20:18
+      ref vals READ {constraint} @20:28
+      ref a READ {constraint} @21:14
+      ref b READ {constraint} @21:17
+      ref a READ {constraint} @22:10
+    genericConstraint pos_c @24:21 {static} params(x) iface#7 [24:3-24:44]
+    scope constraint of genericConstraint pos_c [24:3-24:44]
+      parameter x @24:31 : int iface#8 [24:27-24:32]
+      ref x READ {constraint} @24:36
+    genericConstraint is_low @25:19 : bool params(v) iface#9 [25:3-25:43]
+    scope constraint of genericConstraint is_low [25:3-25:43]
+      parameter v @25:34 : numeric iface#10 [25:26-25:35]
+      ref v READ {constraint} @25:37
+assign a@13:13 default `1` (= 1n) in constraint
+assign b@14:21 default disable in constraint

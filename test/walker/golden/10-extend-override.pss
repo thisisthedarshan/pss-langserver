@@ -1,0 +1,32 @@
+// Extensions in packages and at global scope, and type and instance overrides.
+
+package lib_pkg {
+  struct cfg_s { rand int w; }
+  enum mode_e { A, B };
+  component lib_c {
+    action run_a { }
+  }
+}
+
+package user_pkg {
+  import lib_pkg::*;
+
+  extend struct cfg_s { rand int h; }
+  extend enum mode_e { C = 5 }
+  extend action lib_c::run_a {
+    rand bit fast;
+  }
+}
+
+extend component lib_pkg::lib_c {
+  action fast_a : run_a { }
+  lib_pkg::cfg_s cfg;
+
+  override {
+    type run_a with fast_a;
+    instance cfg with lib_pkg::cfg_s;
+  }
+}
+
+extend buffer data_b { int extra; }
+buffer data_b { int base; }

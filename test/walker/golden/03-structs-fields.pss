@@ -1,0 +1,35 @@
+// Structs, flow and resource objects, and fields with every qualifier.
+
+struct base_s { }
+
+struct pkt_s : base_s {
+  rand bit[8] in [0..15, 32] len;
+  rand int in [..100] count;
+  bit[32] addr[4];
+  string in ["a", "b"] tag = "a";
+  static const int MAX = 2 * 8;
+private:
+  bool hidden;
+  public rand bool shown;
+}
+
+buffer data_buf { rand bit[32] size; }
+stream data_str { }
+state power_st { rand bit on; }
+resource dma_ch { }
+
+component top_c {
+  pool [2] dma_ch chans;
+  pool data_buf bufs, spare;
+  static const int LANES = 4;
+
+  action move_a {
+    input data_buf src;
+    output data_buf dst, more[2];
+    lock dma_ch ch;
+    share dma_ch peer;
+    action_h_a h1, h2[3];
+  }
+
+  action action_h_a { }
+}

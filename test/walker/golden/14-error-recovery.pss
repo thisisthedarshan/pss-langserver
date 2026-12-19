@@ -1,0 +1,25 @@
+// Broken code: missing tokens, misplaced declarations and garbage still give a summary.
+
+component ok_c {
+  int fine;
+  component nested_c { }
+}
+
+component broken_c {
+  int missing_semicolon
+  int next_field;
+  action a_a {
+    exec body {
+      x = ;
+    }
+  }
+
+int at_file_scope_after_unclosed;
+
+action file_level_a { }
+
+struct s_s {
+  rand bit[8] f;
+  @@@ garbage $$$;
+  int g;
+}

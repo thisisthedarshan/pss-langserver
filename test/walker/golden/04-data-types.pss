@@ -1,0 +1,25 @@
+// Every data type form, enums with values, typedefs.
+
+enum color_e { RED, GREEN = 4, BLUE };
+enum wide_e : bit[16] { A = 'h10, B = 16'hFF };
+typedef bit[4] nibble_t;
+typedef list<nibble_t> nibbles_t;
+
+struct all_types_s {
+  int i;
+  int[16] i16;
+  bit b;
+  bit[64] b64;
+  bool flag;
+  chandle h;
+  string s;
+  float32 f;
+  float64 d;
+  array<int, 4> arr;
+  list<bit[8]> lst;
+  map<string, int> m;
+  set<color_e> st;
+  color_e in [RED, BLUE] c;
+  nibble_t n;
+  nibbles_t ns;
+}

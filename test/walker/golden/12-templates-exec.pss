@@ -1,0 +1,24 @@
+// Target exec blocks, file exec blocks and triple-quoted templates (§4.7.1).
+
+component top_c {
+  int regs[4];
+  string name = "top";
+
+  action emit_a {
+    rand int count;
+    exec body C = """
+      // {{name}} has {{count}} items
+      {% if (count > 1) %}many{% else %}one{%%}
+      {% foreach (r : regs[i]) %}reg{{i}} = {{r}};{%%}
+      {% repeat (n : count) %}{{n}}{%%}
+      {% int tmp = count * 2; %}
+      {% tmp = tmp + 1; %}
+      {# a comment #}
+      {{tmp}}
+    """;
+    exec header C = tag_s {.level = 2}: "plain {{count}}";
+    exec file "out.txt" = """{{name}}""";
+  }
+}
+
+struct tag_s { int level; }

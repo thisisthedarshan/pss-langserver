@@ -1,0 +1,23 @@
+// Packages (plain, path, nested) and every import form.
+
+package base_pkg {
+  enum mode_e { IDLE, BUSY };
+  struct cfg_s { rand bit[4] lanes; }
+}
+
+package soc::io {
+  import base_pkg::*;
+  import base_pkg::cfg_s;
+  import ::base_pkg as bp;
+
+  package uart {
+    struct frame_s { bp::mode_e mode; }
+  }
+}
+
+import soc::io::*;
+
+component pss_top {
+  import base_pkg::mode_e;
+  ::base_pkg::cfg_s cfg;
+}

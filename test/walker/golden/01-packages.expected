@@ -1,0 +1,33 @@
+scope file [1:1-24:1]
+  package base_pkg @3:9 iface#0 [3:1-6:2]
+  scope package of package base_pkg pkg=base_pkg [3:1-6:2]
+    enum mode_e @4:8 iface#1 [4:3-4:29]
+    scope enum of enum mode_e pkg=base_pkg [4:3-4:29]
+      enumItem IDLE @4:17 iface#2 [4:17-4:21]
+      enumItem BUSY @4:23 iface#3 [4:23-4:27]
+    struct cfg_s @5:10 (struct) iface#4 [5:3-5:38]
+    scope struct(struct) of struct cfg_s pkg=base_pkg [5:3-5:38]
+      field lanes @5:30 {rand} : bit[4] iface#5 [5:18-5:36]
+  package soc::io @8:9 iface#6 [8:1-16:2]
+  scope package of package soc::io pkg=soc::io [8:1-16:2]
+    ref base_pkg IMPORT @9:10
+    ref base_pkg::cfg_s IMPORT @10:10,10:20
+    packageAlias bp @11:24 : ::base_pkg iface#7 [11:3-11:27]
+    ref ::base_pkg IMPORT {global} @11:12
+    package uart @13:11 iface#8 [13:3-15:4]
+    scope package of package uart pkg=soc::io::uart [13:3-15:4]
+      struct frame_s @14:12 (struct) iface#9 [14:5-14:40]
+      scope struct(struct) of struct frame_s pkg=soc::io::uart [14:5-14:40]
+        field mode @14:33 : bp::mode_e iface#10 [14:22-14:38]
+        ref bp::mode_e TYPE @14:22,14:26
+  ref soc::io IMPORT @18:8,18:13
+  component pss_top @20:11 iface#11 [20:1-23:2]
+  scope component of component pss_top [20:1-23:2]
+    ref base_pkg::mode_e IMPORT @21:10,21:20
+    componentField cfg @22:21 : ::base_pkg::cfg_s iface#12 [22:3-22:25]
+    ref ::base_pkg::cfg_s TYPE {global} @22:5,22:15
+import wildcard base_pkg in package [9:3-9:22]
+import explicit base_pkg::cfg_s in package [10:3-10:26]
+import alias ::base_pkg as bp in package [11:3-11:27]
+import wildcard soc::io in file [18:1-18:19]
+import explicit base_pkg::mode_e in component [21:3-21:27]

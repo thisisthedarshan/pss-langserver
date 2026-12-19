@@ -1,0 +1,33 @@
+scope file [1:1-24:1]
+  component base_c @3:11 iface#0 [3:1-3:21]
+  scope component of component base_c [3:1-3:21]
+  component leaf_c @4:16 {pure} iface#1 [4:1-4:26]
+  scope component of component leaf_c [4:1-4:26]
+  struct base_s @5:8 (struct) iface#2 [5:1-5:18]
+  scope struct(struct) of struct base_s [5:1-5:18]
+  component comp_c @7:11 super base_c tparams<N,T,S> iface#3 [7:1-19:2]
+  scope component of component comp_c [7:1-19:2]
+    templateParam N @7:22 : int = `4` (= 4n) iface#4 [7:18-7:27]
+    templateParam T @7:34 : type default base_s iface#5 [7:29-7:44]
+    ref base_s TYPE @7:38
+    templateParam S @7:53 : struct super base_s iface#6 [7:46-7:63]
+    ref base_s TYPE @7:57
+    ref base_c SUPER @7:67
+    componentField leaf @8:10 : leaf_c iface#7 [8:3-8:15]
+    ref leaf_c TYPE @8:3
+    action base_a @10:19 {abstract} iface#8 [10:3-10:29]
+    scope action of action base_a [10:3-10:29]
+    action go_a @12:10 super base_a tparams<FAST> iface#9 [12:3-14:4]
+    scope action of action go_a [12:3-14:4]
+      templateParam FAST @12:20 : bool = `true` (= true) iface#10 [12:15-12:31]
+      ref base_a SUPER @12:35
+      field data @13:12 {rand} : T iface#11 [13:5-13:17]
+      ref T TYPE @13:10
+    actionForward later_a @16:10 iface#12 [16:3-16:18]
+    overrideAction go_a @18:19 iface#13 [18:3-18:27]
+    scope action of overrideAction go_a [18:3-18:27]
+  scope extend(component) [21:1-23:2]
+    action later_a @22:10 iface#14 [22:3-22:21]
+    scope action of action later_a [22:3-22:21]
+  ref comp_c EXTEND @21:18
+extension component comp_c pkg=(global) body#8 [21:1-23:2]

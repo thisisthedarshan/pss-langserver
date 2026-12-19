@@ -1,0 +1,29 @@
+scope file [1:1-26:1]
+  component ok_c @3:11 iface#0 [3:1-6:2]
+  scope component of component ok_c [3:1-6:2]
+    componentField fine @4:7 : int iface#1 [4:3-4:12]
+    component nested_c @5:13 iface#2 MISPLACED [5:3-5:25]
+    scope component of component nested_c [5:3-5:25]
+  component broken_c @8:11 iface#3 [8:1-25:2]
+  scope component of component broken_c [8:1-25:2]
+    componentField missing_semicolon @9:7 : int iface#4 [9:3-9:24]
+    componentField next_field @10:7 : int iface#5 [10:3-10:18]
+    action a_a @11:10 iface#6 [11:3-15:4]
+    scope action of action a_a [11:3-15:4]
+      scope exec(body) [12:5-14:6]
+        ref x WRITE @13:7
+    componentField at_file_scope_after_unclosed @17:5 : int iface#7 [17:1-17:34]
+    action file_level_a @19:8 iface#8 [19:1-19:24]
+    scope action of action file_level_a [19:1-19:24]
+    struct s_s @21:8 (struct) iface#9 [21:1-25:2]
+    scope struct(struct) of struct s_s [21:1-25:2]
+      field f @22:15 {rand} : bit[8] iface#10 [22:3-22:17]
+      ref garbage ANNOTATION @23:7
+      field g @24:7 : int iface#11 [24:3-24:9]
+assign x@13:7 = in exec
+diagnostic error misplaced [5:3-5:25]: A component declaration is not allowed here
+diagnostic error missing [9:24-9:24]: Missing ';'
+diagnostic error missing [13:10-13:10]: Missing identifier
+diagnostic error syntax [23:3-23:5]: Syntax error near '@@'
+diagnostic error syntax [23:15-23:18]: Syntax error near '$$$'
+diagnostic error missing [25:2-25:2]: Missing '}'

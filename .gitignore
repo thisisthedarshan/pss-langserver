@@ -22,3 +22,6 @@ super*/
 
 # Compiled tests
 .test-out/
+
+# Local golden files for inputs that must not be committed (LRM examples, labs)
+test/walker/golden/local/

@@ -1,0 +1,35 @@
+// Conditional compilation: nested, with alternatives, in bodies, has and assert.
+
+package cfg_pkg {
+  const int WIDTH = 32;
+  const bool DEBUG = false;
+}
+
+import cfg_pkg::*;
+
+compile if (WIDTH == 32) {
+  struct word_s { bit[32] w; }
+} else {
+  struct word_s { bit[64] w; }
+}
+
+compile if (compile has(word_s)) {
+  compile if (DEBUG && WIDTH > 16) {
+    component dbg_c { }
+  }
+}
+
+component top_c {
+  compile assert (WIDTH % 8 == 0, "WIDTH must be a whole number of bytes");
+  compile if (DEBUG) {
+    int trace_level;
+  } else {
+    int quiet;
+  }
+
+  function void f() {
+    compile if (DEBUG) {
+      int local_dbg = 1;
+    }
+  }
+}

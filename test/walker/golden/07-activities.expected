@@ -1,0 +1,118 @@
+scope file [1:1-68:1]
+  component top_c @3:11 iface#0 [3:1-67:2]
+  scope component of component top_c [3:1-67:2]
+    pool rp @4:18 : res_r = `4` (= 4n) iface#1 [4:3-4:21]
+    ref res_r TYPE @4:12
+    ref rp BIND @5:8
+    resource res_r @7:12 (resource) iface#2 [7:3-7:21]
+    scope struct(resource) of resource res_r [7:3-7:21]
+    buffer buf_b @8:10 (buffer) iface#3 [8:3-8:31]
+    scope struct(buffer) of buffer buf_b [8:3-8:31]
+      field v @8:27 {rand} : int iface#4 [8:18-8:29]
+    action leaf_a @10:10 iface#5 [10:3-14:4]
+    scope action of action leaf_a [10:3-14:4]
+      field x @11:14 {rand} : int iface#6 [11:5-11:16]
+      field y @12:14 {rand} : int iface#7 [12:5-12:16]
+      flowRef out @13:18 {output} : buf_b iface#8 [13:5-13:22]
+      ref buf_b TYPE @13:12
+    action sink_a @15:10 iface#9 [15:3-15:37]
+    scope action of action sink_a [15:3-15:37]
+      flowRef inp @15:31 {input} : buf_b iface#10 [15:19-15:35]
+      ref buf_b TYPE @15:25
+    action root_a @17:10 iface#11 [17:3-66:4]
+    scope action of action root_a [17:3-66:4]
+      actionHandle a1 @18:12 : leaf_a iface#12 [18:5-18:19]
+      actionHandle a2 @18:16 : leaf_a iface#13 [18:5-18:19]
+      ref leaf_a TYPE @18:5
+      actionHandle s1 @19:12 : sink_a iface#14 [19:5-19:15]
+      ref sink_a TYPE @19:5
+      field k @20:14 {rand} : int iface#15 [20:5-20:16]
+      field arr @21:9 : int dims `3` (= 3n) iface#16 [21:5-21:16]
+      field stamp @22:16 (activity) : int iface#17 [22:5-22:22]
+      ref a1 READ @23:27
+      ref a2 READ @23:31
+      symbol pair_s @25:12 params(first,n) iface#18 [25:5-28:6]
+      scope symbol of symbol pair_s [25:5-28:6]
+        symbolParam first @25:26 : leaf_a iface#19 [25:19-25:31]
+        ref leaf_a TYPE @25:19
+        symbolParam n @25:37 : int iface#20 [25:33-25:38]
+        scope activity [25:40-28:6]
+          ref first TRAVERSE_HANDLE @26:7
+          ref leaf_a TRAVERSE @27:10
+          ref x READ {constraint} @27:24
+          ref n READ {constraint} @27:29
+      scope activity [30:5-65:6]
+        ref a1 TRAVERSE_HANDLE @31:7
+        ref a1 TRAVERSE_HANDLE @32:7
+        ref x READ {constraint} @32:17
+        ref leaf_a TRAVERSE @33:10
+        label lbl @34:7 : leaf_a iface#21 [34:7-34:54]
+        ref leaf_a TRAVERSE @34:15
+        ref x INIT_FIELD @34:24
+        ref y INIT_FIELD @34:32
+        ref k READ @34:36
+        ref y READ {constraint} @34:46
+        ref x READ {constraint} @34:50
+        label seq_lbl @35:7 iface#22 [35:7-38:8]
+        scope block(sequence) of label seq_lbl [35:16-38:8]
+          ref a2 TRAVERSE_HANDLE @36:9
+          ref s1 TRAVERSE_HANDLE @37:9
+        scope block(parallel) [39:7-42:8]
+          label p1 @40:9 iface#23 [40:9-40:16]
+          ref a1 TRAVERSE_HANDLE @40:13
+          label p2 @41:9 iface#24 [41:9-41:16]
+          ref a2 TRAVERSE_HANDLE @41:13
+        scope block(schedule) [43:7-43:48]
+          ref b1 LABEL @43:29
+          label b1 @43:35 iface#25 [43:35-43:42]
+          ref a1 TRAVERSE_HANDLE @43:39
+          ref a2 TRAVERSE_HANDLE @43:43
+        scope block(select) [44:7-47:8]
+          ref k READ @45:10
+          ref a1 TRAVERSE_HANDLE @45:21
+          ref a2 TRAVERSE_HANDLE @46:14
+        ref k READ @48:11
+        ref a1 TRAVERSE_HANDLE @48:19
+        ref a2 TRAVERSE_HANDLE @48:28
+        label cond_lbl @49:7 iface#26 [49:7-49:49]
+        ref k READ @49:21
+        scope block(sequence) [49:29-49:36]
+          ref a1 TRAVERSE_HANDLE @49:31
+        scope block(sequence) [49:42-49:49]
+          ref a2 TRAVERSE_HANDLE @49:44
+        ref k READ @50:14
+        ref a1 TRAVERSE_HANDLE @51:17
+        ref a2 TRAVERSE_HANDLE @52:18
+        scope foreach [54:7-56:8]
+          iterator e @54:16 = `arr` local [54:16-54:17]
+          index i @54:24 = `arr` local [54:24-54:25]
+          scope block(sequence) [54:28-56:8]
+            ref a1 TRAVERSE_HANDLE @55:9
+            ref x READ {constraint} @55:19
+            ref e READ {constraint} @55:24
+            ref i READ {constraint} @55:28
+        ref arr READ @54:20
+        scope repeat [57:7-57:29]
+          index r @57:15 : int local [57:15-57:16]
+          scope block(sequence) [57:22-57:29]
+            ref a1 TRAVERSE_HANDLE @57:24
+        scope repeat [58:7-58:36]
+          scope block(sequence) [58:14-58:21]
+            ref a2 TRAVERSE_HANDLE @58:16
+        ref k READ @58:29
+        label reps @59:7 iface#27 [59:7-59:49]
+        label rep_lbl @59:31 (replicate) iface#28 [59:13-59:49]
+        scope replicate of label reps [59:13-59:49]
+          index j @59:24 : int local [59:24-59:25]
+          scope block(sequence) of label rep_lbl [59:42-59:49]
+            ref a1 TRAVERSE_HANDLE @59:44
+        scope block(atomic) [60:7-60:25]
+          ref a1 TRAVERSE_HANDLE @60:16
+          ref a2 TRAVERSE_HANDLE @60:20
+        ref pair_s CALL @61:7
+        ref a1 READ @61:14
+        ref a1.out BIND @62:12,62:15
+        ref s1.inp BIND @62:19,62:22
+        ref k READ {constraint} @63:20
+assign x@34:24 init `3` (= 3n) in activity
+assign y@34:32 init `k` in activity

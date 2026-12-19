@@ -1,0 +1,26 @@
+// Constraint forms: named, dynamic, default, foreach, forall, unique, dist, implication, generic.
+
+struct item_s {
+  rand bit[8] a;
+  rand bit[8] b;
+  rand int vals[4];
+  rand bool en;
+
+  constraint a < b;
+  constraint order_c { a < b; b != 0; }
+  dynamic constraint small_c { a < 4; }
+  constraint {
+    default a == 1;
+    default disable b;
+    soft b == 7;
+    a in [1..5, 9];
+    en -> a > 0;
+    if (en) { b > 2; } else { b == 0; }
+    foreach (v : vals[i]) { v > i; }
+    forall (it : item_s in vals) { it.a > 0; }
+    unique { a, b };
+    dist a in [0 := 1, 1..3 :/ 5];
+  }
+  static constraint pos_c(int x) { x > 0; }
+  constraint bool is_low(numeric v) v < 8;
+}

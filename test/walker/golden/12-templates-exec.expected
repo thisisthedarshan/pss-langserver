@@ -1,0 +1,37 @@
+scope file [1:1-25:1]
+  component top_c @3:11 iface#0 [3:1-22:2]
+  scope component of component top_c [3:1-22:2]
+    componentField regs @4:7 : int dims `4` (= 4n) iface#1 [4:3-4:15]
+    componentField name @5:10 : string = `"top"` (= "top") iface#2 [5:3-5:23]
+    action emit_a @7:10 iface#3 [7:3-21:4]
+    scope action of action emit_a [7:3-21:4]
+      field count @8:14 {rand} : int iface#4 [8:5-8:20]
+      scope exec(body) [9:5-18:9]
+        ref name READ {template} @10:12
+        ref count READ {template} @10:25
+        ref count READ {template} @11:14
+        scope foreach [12:7-12:55]
+          iterator r @12:19 = `regs` local [12:19-12:20]
+          index i @12:28 = `regs` local [12:28-12:29]
+          ref i READ {template} @12:39
+          ref r READ {template} @12:47
+        ref regs READ {template} @12:23
+        scope repeat [13:7-13:40]
+          index n @13:18 : int local [13:18-13:19]
+          ref n READ {template} @13:33
+        ref count READ {template} @13:22
+        variable tmp @14:14 : int = `count * 2` local [14:7-14:33]
+        ref count READ {template} @14:20
+        ref tmp WRITE {template} @15:10
+        ref tmp READ {template} @15:16
+        ref tmp READ {template} @17:9
+      scope exec(header) [19:5-19:59]
+      ref tag_s TYPE @19:21
+      ref level INIT_FIELD @19:29
+      scope exec(file) [20:5-20:42]
+        ref name READ {template} @20:32
+  struct tag_s @24:8 (struct) iface#5 [24:1-24:28]
+  scope struct(struct) of struct tag_s [24:1-24:28]
+    field level @24:20 : int iface#6 [24:16-24:26]
+assign tmp@15:10 = `tmp + 1` in exec
+assign level@19:29 init `2` (= 2n) in action

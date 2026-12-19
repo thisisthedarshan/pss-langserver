@@ -56,6 +56,7 @@
     "grammar:test": "cd src/grammar/treesitter && tree-sitter generate && tree-sitter test",
     "grammar:check": "node src/grammar/treesitter/scripts/check-examples.mjs",
     "grammar:wasm": "cd src/grammar/treesitter && tree-sitter generate && tree-sitter build --wasm -o tree-sitter-pss.wasm",
-    "test:walker": "tsc -p tsconfig.test.json && node --test .test-out/test/walker/"
+    "test:walker": "tsc -p tsconfig.test.json && node --test .test-out/test/walker/",
+    "test:walker:update": "tsc -p tsconfig.test.json && PSS_GOLDEN_UPDATE=1 node --test .test-out/test/walker/golden.test.js"
   }
 }

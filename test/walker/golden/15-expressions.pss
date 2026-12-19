@@ -1,0 +1,33 @@
+// Expressions and constant folding of initial values.
+
+package expr_pkg {
+  const int DEC = 42;
+  const int HEX = 0x1F;
+  const int BIN = 0b1010_1010;
+  const int OCT = 017;
+  const bit[8] BASED = 8'hFF;
+  const int SIGNED = 'sd12;
+  const float64 F = 2.5e3;
+  const bool T = true;
+  const string S = "a\tb";
+  const int NEG = -5;
+  const int NOT = ~0;
+  const bool LNOT = !false;
+  const int ARITH = (1 + 2) * 3 - 4 / 2 % 3;
+  const int POW = 2 ** 10;
+  const int SHIFT = 1 << 4 >> 1;
+  const int BITS = 6 & 3 | 8 ^ 1;
+  const bool CMP = 3 >= 2 && 1 != 2 || false;
+  const int COND = DEC > 40 ? 1 : 2;
+  const int PICK = 1 > 0 ? 10 : 20;
+  const int REF = DEC + 1;
+  const string CAT = "ab" + "cd";
+  const int DIV0 = 1 / 0;
+
+  struct point_s { int x; int y; }
+  const point_s ORIGIN = {.x = 0, .y = DEC};
+  const list<int> L = {1, 2, 3};
+  const map<string, int> M = {"a": 1, "b": 2};
+  const int CAST = (int)T;
+  const bool IN = DEC in [40..50];
+}

@@ -1,0 +1,52 @@
+// Data coverage (covergroups) and behavioral coverage (monitors, cover statements).
+
+enum color_e { RED, GREEN, BLUE };
+
+covergroup color_cg(color_e c, bit[4] lvl) {
+  option.per_instance = true;
+  c_cp: coverpoint c;
+  bit[4] lvl_cp: coverpoint lvl iff (lvl > 0) {
+    bins low = [0..3];
+    bins high[2] = [4..15] with (item > 5);
+    ignore_bins zero = lvl_cp with (item == 0);
+    illegal_bins bad = default;
+  }
+  cx: cross c_cp, lvl_cp {
+    bins red = cx with (c_cp == RED);
+  }
+}
+
+struct pixel_s {
+  rand color_e color;
+  rand bit[4] level;
+  color_cg cg1(color, level);
+  color_cg cg2(.c(color), .lvl(level)) with { option.weight = 2; };
+  covergroup {
+    cp: coverpoint color;
+  } inline_cg;
+}
+
+component top_c {
+  action a_a { }
+  action b_a { }
+
+  monitor pair_m {
+    a_a x;
+    b_a y;
+    const int N = 2;
+    activity {
+      sequence {
+        x;
+        eventually y;
+      }
+      seq2: concat { x; y; }
+    }
+    constraint { N > 1; }
+  }
+
+  cover pair_m;
+  named_cover: cover {
+    a_a z;
+    activity { z; }
+  }
+}

@@ -1,0 +1,49 @@
+scope file [1:1-33:1]
+  package lib_pkg @3:9 iface#0 [3:1-9:2]
+  scope package of package lib_pkg pkg=lib_pkg [3:1-9:2]
+    struct cfg_s @4:10 (struct) iface#1 [4:3-4:31]
+    scope struct(struct) of struct cfg_s pkg=lib_pkg [4:3-4:31]
+      field w @4:27 {rand} : int iface#2 [4:18-4:29]
+    enum mode_e @5:8 iface#3 [5:3-5:23]
+    scope enum of enum mode_e pkg=lib_pkg [5:3-5:23]
+      enumItem A @5:17 iface#4 [5:17-5:18]
+      enumItem B @5:20 iface#5 [5:20-5:21]
+    component lib_c @6:13 iface#6 [6:3-8:4]
+    scope component of component lib_c pkg=lib_pkg [6:3-8:4]
+      action run_a @7:12 iface#7 [7:5-7:21]
+      scope action of action run_a pkg=lib_pkg [7:5-7:21]
+  package user_pkg @11:9 iface#8 [11:1-19:2]
+  scope package of package user_pkg pkg=user_pkg [11:1-19:2]
+    ref lib_pkg IMPORT @12:10
+    scope extend(struct) pkg=user_pkg [14:3-14:38]
+      field h @14:34 {rand} : int iface#9 [14:25-14:36]
+    ref cfg_s EXTEND @14:17
+    scope extend(enum) pkg=user_pkg [15:3-15:31]
+      enumItem C @15:24 = `5` (= 5n) iface#10 [15:24-15:29]
+    ref mode_e EXTEND @15:15
+    scope extend(action) pkg=user_pkg [16:3-18:4]
+      field fast @17:14 {rand} : bit iface#11 [17:5-17:19]
+    ref lib_c::run_a EXTEND @16:17,16:24
+  scope extend(component) [21:1-29:2]
+    action fast_a @22:10 super run_a iface#12 [22:3-22:28]
+    scope action of action fast_a [22:3-22:28]
+      ref run_a SUPER @22:19
+    componentField cfg @23:18 : lib_pkg::cfg_s iface#13 [23:3-23:22]
+    ref lib_pkg::cfg_s TYPE @23:3,23:12
+    ref run_a OVERRIDE @26:10
+    ref fast_a TYPE @26:21
+    ref cfg OVERRIDE @27:14
+    ref lib_pkg::cfg_s TYPE @27:23,27:32
+  ref lib_pkg::lib_c EXTEND @21:18,21:27
+  scope extend(buffer) [31:1-31:36]
+    field extra @31:28 : int iface#14 [31:24-31:34]
+  ref data_b EXTEND @31:15
+  buffer data_b @32:8 (buffer) iface#15 [32:1-32:28]
+  scope struct(buffer) of buffer data_b [32:1-32:28]
+    field base @32:21 : int iface#16 [32:17-32:26]
+import wildcard lib_pkg in package [12:3-12:21]
+extension struct cfg_s pkg=user_pkg body#7 [14:3-14:38]
+extension enum mode_e pkg=user_pkg body#8 [15:3-15:31]
+extension action lib_c::run_a pkg=user_pkg body#9 [16:3-18:4]
+extension component lib_pkg::lib_c pkg=(global) body#10 [21:1-29:2]
+extension buffer data_b pkg=(global) body#12 [31:1-31:36]

@@ -1,0 +1,90 @@
+scope file [1:1-60:1]
+  component top_c @3:11 iface#0 [3:1-59:2]
+  scope component of component top_c [3:1-59:2]
+    componentField counter @4:7 : int iface#1 [4:3-4:15]
+    function twice @6:16 : int params(x) iface#2 [6:3-9:4]
+    scope function of function twice [6:3-9:4]
+      parameter x @6:26 : int iface#3 [6:22-6:27]
+      variable r @7:9 : int = `x * 2` local [7:5-7:19]
+      ref x READ @7:13
+      ref r READ @8:12
+    action work_a @11:10 iface#4 [11:3-58:4]
+    scope action of action work_a [11:3-58:4]
+      field n @12:17 {rand} : bit[8] iface#5 [12:5-12:19]
+      field items @13:15 : list<int> iface#6 [13:5-13:21]
+      scope exec(pre_solve) [15:5-17:6]
+        ref n WRITE @16:7
+      scope exec(body) [19:5-57:6]
+        variable total @20:11 : int = `0` (= 0n) local [20:7-20:21]
+        variable tmp @21:14 : bit[8] local [21:7-21:26]
+        variable buf @21:19 : bit[8] dims `2` (= 2n) local [21:7-21:26]
+        ref total READ_WRITE @22:7
+        ref n READ @22:16
+        ref total READ_WRITE @23:7
+        ref tmp WRITE @24:7
+        ref comp.twice() CALL @24:13,24:18
+        ref total READ @24:24
+        ref buf[] WRITE @25:7
+        ref tmp READ @25:16
+        ref comp.counter WRITE @26:7,26:12
+        ref comp.counter READ @26:22,26:27
+        ref total READ @27:11
+        scope block(sequence) [27:23-30:8]
+          variable inner @28:13 : int = `total` local [28:9-28:27]
+          ref total READ @28:21
+          ref total WRITE @29:9
+          ref inner READ @29:17
+        ref total WRITE @31:9
+        scope foreach [32:7-34:8]
+          iterator it @32:16 = `items` local [32:16-32:18]
+          index idx @32:27 = `items` local [32:27-32:30]
+          scope block(sequence) [32:33-34:8]
+            ref total READ_WRITE @33:9
+            ref it READ @33:18
+            ref idx READ @33:23
+        ref items READ @32:21
+        scope repeat [35:7-37:8]
+          index k @35:15 : int local [35:15-35:16]
+          scope block(sequence) [35:22-37:8]
+            ref total READ_WRITE @36:9
+            ref k READ @36:18
+        scope repeat [38:7-40:8]
+          scope block(sequence) [38:18-40:8]
+        scope repeat [41:7-43:27]
+          scope block(sequence) [41:14-43:8]
+            ref total WRITE @42:9
+            ref total READ @42:17
+        ref total READ @43:16
+        ref n READ @44:14
+        ref total WRITE @45:17
+        scope block(sequence) [46:14-46:28]
+          ref total WRITE @46:16
+        ref total WRITE @47:18
+        scope repeat [49:7-53:8]
+          scope block(sequence) [49:25-53:8]
+            ref total READ @50:13
+            ref total READ_WRITE @51:9
+        ref total READ @49:14
+        ref n WRITE @54:17
+        ref items WRITE @54:20
+        ref n READ {constraint} @54:33
+        ref message() CALL @56:7
+        ref NONE READ @56:15
+        ref total READ @56:35
+assign n@16:7 = `4` (= 4n) in exec
+assign total@22:7 += `n` in exec
+assign total@23:7 <<= `1` (= 1n) in exec
+assign tmp@24:7 = `comp.twice(total)` in exec
+assign buf@25:7 = `tmp` in exec
+assign counter@26:12 = `comp.counter + 1` in exec
+assign total@29:9 = `inner - 1` in block
+assign total@31:9 = `0` (= 0n) in exec
+assign total@33:9 += `it + idx` in block
+assign total@36:9 -= `k` in block
+assign total@42:9 = `total - 1` in block
+assign total@45:17 = `1` (= 1n) in exec
+assign total@46:16 = `2` (= 2n) in block
+assign total@47:18 = `3` (= 3n) in exec
+assign total@51:9 += `1` (= 1n) in block
+assign n@54:17 randomize in exec
+assign items@54:20 randomize in exec

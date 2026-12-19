@@ -1,0 +1,30 @@
+repaired "      first = add(first, " "      w = comp."
+scope file [1:1-28:1]
+  component top_c @3:11 iface#0 [3:1-27:2]
+  scope component of component top_c [3:1-27:2]
+    componentField counter @4:7 : int iface#1 [4:3-4:15]
+    function add @5:16 : int params(a,b) iface#2 [5:3-5:51]
+    scope function of function add [5:3-5:51]
+      parameter a @5:24 : int iface#3 [5:20-5:25]
+      parameter b @5:31 : int iface#4 [5:27-5:32]
+      ref a READ @5:43
+      ref b READ @5:47
+    action act_a @6:10 iface#5 [6:3-14:4]
+    scope action of action act_a [6:3-14:4]
+      field n @7:17 {rand} : bit[8] iface#6 [7:5-7:19]
+      scope exec(body) [8:5-13:6]
+        variable first @9:11 : int = `1` (= 1n) local [9:7-9:21]
+        variable name @10:14 : string = `"x"` (= "x") local [10:7-10:25]
+        variable nib @11:14 : bit[4] local [11:7-11:18]
+    action next_a @15:10 iface#7 [15:3-20:4]
+    scope action of action next_a [15:3-20:4]
+      scope exec(body) [16:5-19:6]
+        variable v @17:11 : int = `2` (= 2n) local [17:7-17:17]
+        ref v READ @18:11
+    action third_a @21:10 iface#8 [21:3-26:4]
+    scope action of action third_a [21:3-26:4]
+      scope exec(body) [22:5-25:6]
+        variable w @23:11 : int = `3` (= 3n) local [23:7-23:17]
+diagnostic error syntax [12:7-12:25]: Unfinished statement 'first = add(first,'
+diagnostic error syntax [18:7-18:14]: Syntax error near 'if (v >'
+diagnostic error syntax [24:7-24:16]: Unfinished statement 'w = comp.'

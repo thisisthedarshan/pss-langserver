@@ -1,0 +1,23 @@
+// Components and actions: modifiers, supertypes, template parameters, forward declarations.
+
+component base_c { }
+pure component leaf_c { }
+struct base_s { }
+
+component comp_c<int N = 4, type T = base_s, struct S : base_s> : base_c {
+  leaf_c leaf;
+
+  abstract action base_a { }
+
+  action go_a<bool FAST = true> : base_a {
+    rand T data;
+  }
+
+  action later_a;
+
+  override action go_a { }
+}
+
+extend component comp_c {
+  action later_a { }
+}

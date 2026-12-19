@@ -1,0 +1,59 @@
+// Exec blocks and procedural statements: locals, assignments, calls, control flow.
+
+component top_c {
+  int counter;
+
+  function int twice(int x) {
+    int r = x * 2;
+    return r;
+  }
+
+  action work_a {
+    rand bit[8] n;
+    list<int> items;
+
+    exec pre_solve {
+      n = 4;
+    }
+
+    exec body {
+      int total = 0;
+      bit[8] tmp, buf[2];
+      total += n;
+      total <<= 1;
+      tmp = comp.twice(total);
+      buf[0] = tmp;
+      comp.counter = comp.counter + 1;
+      if (total > 10) {
+        int inner = total;
+        total = inner - 1;
+      } else
+        total = 0;
+      foreach (it : items[idx]) {
+        total += it + idx;
+      }
+      repeat (k : 3) {
+        total -= k;
+      }
+      repeat (2) {
+        yield;
+      }
+      repeat {
+        total = total - 1;
+      } while (total > 0);
+      match (n) {
+        [0..3]: total = 1;
+        [4]: { total = 2; }
+        default: total = 3;
+      }
+      while (total < 5) {
+        if (total == 2) break;
+        total += 1;
+        continue;
+      }
+      randomize n, items with { n < 10; }
+      super;
+      message(NONE, "total = %d", total);
+    }
+  }
+}

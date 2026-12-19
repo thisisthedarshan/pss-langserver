@@ -1,0 +1,38 @@
+// Doc comment and annotation attachment.
+
+/**
+ * A documented component.
+ * @brief Top of the design.
+ */
+component top_c {
+  /// The lane count.
+  /// Second line of the same comment.
+  int lanes;
+
+  // A plain comment is attached too.
+  int plain;
+
+  /** Separated by a blank line: not attached. */
+
+  int detached;
+
+  int trailing; //!< Trailing doc for one field.
+  int t1, t2;   ///< Trailing doc shared by both.
+  int after;    // A plain trailing comment is not attached.
+
+  /** Doc before an annotation. */
+  @marker_a
+  @level_a {.level = 3}
+  action doc_a { }
+
+  enum e_e {
+    A, //!< First item.
+    /// Second item.
+    B
+  };
+
+  int x; /* inline */ int y;
+}
+
+annotation marker_a { }
+annotation level_a { int level; }

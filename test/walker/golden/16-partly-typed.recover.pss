@@ -1,0 +1,27 @@
+// Partly typed code (what completion sees while typing): the recovery blanks the unfinished statements.
+
+component top_c {
+  int counter;
+  function int add(int a, int b) { return a + b; }
+  action act_a {
+    rand bit[8] n;
+    exec body {
+      int first = 1;
+      string name = "x";
+      bit[4] nib;
+      first = add(first, 
+    }
+  }
+  action next_a {
+    exec body {
+      int v = 2;
+      if (v > 
+    }
+  }
+  action third_a {
+    exec body {
+      int w = 3;
+      w = comp.
+    }
+  }
+}

@@ -1,0 +1,37 @@
+scope file [1:1-26:1]
+  enum color_e @3:6 iface#0 [3:1-3:38]
+  scope enum of enum color_e [3:1-3:38]
+    enumItem RED @3:16 iface#1 [3:16-3:19]
+    enumItem GREEN @3:21 = `4` (= 4n) iface#2 [3:21-3:30]
+    enumItem BLUE @3:32 iface#3 [3:32-3:36]
+  enum wide_e @4:6 : bit[16] iface#4 [4:1-4:47]
+  scope enum of enum wide_e [4:1-4:47]
+    enumItem A @4:25 = `'h10` (= 16n) iface#5 [4:25-4:33]
+    enumItem B @4:35 = `16'hFF` (= 255n) iface#6 [4:35-4:45]
+  typedef nibble_t @5:16 : bit[4] iface#7 [5:1-5:25]
+  typedef nibbles_t @6:24 : list<nibble_t> iface#8 [6:1-6:34]
+  ref nibble_t TYPE @6:14
+  struct all_types_s @8:8 (struct) iface#9 [8:1-25:2]
+  scope struct(struct) of struct all_types_s [8:1-25:2]
+    field i @9:7 : int iface#10 [9:3-9:9]
+    field i16 @10:11 : int[16] iface#11 [10:3-10:15]
+    field b @11:7 : bit iface#12 [11:3-11:9]
+    field b64 @12:11 : bit[64] iface#13 [12:3-12:15]
+    field flag @13:8 : bool iface#14 [13:3-13:13]
+    field h @14:11 : chandle iface#15 [14:3-14:13]
+    field s @15:10 : string iface#16 [15:3-15:12]
+    field f @16:11 : float32 iface#17 [16:3-16:13]
+    field d @17:11 : float64 iface#18 [17:3-17:13]
+    field arr @18:17 : array<int,4> iface#19 [18:3-18:21]
+    field lst @19:16 : list<bit[8]> iface#20 [19:3-19:20]
+    field m @20:20 : map<string,int> iface#21 [20:3-20:22]
+    field st @21:16 : set<color_e> iface#22 [21:3-21:19]
+    ref color_e TYPE @21:7
+    field c @22:26 : color_e in[RED,BLUE] iface#23 [22:3-22:28]
+    ref color_e TYPE @22:3
+    ref RED READ @22:15
+    ref BLUE READ @22:20
+    field n @23:12 : nibble_t iface#24 [23:3-23:14]
+    ref nibble_t TYPE @23:3
+    field ns @24:13 : nibbles_t iface#25 [24:3-24:16]
+    ref nibbles_t TYPE @24:3

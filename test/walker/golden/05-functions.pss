@@ -1,0 +1,25 @@
+// Function declarations and definitions, parameters of every kind, the foreign interface.
+
+package fn_pkg {
+  function int add(int a, int b = 2);
+  pure function bit[8] mask(bit[8] v);
+  static function void log(string fmt, int ... args);
+  target function void poke(input bit[32] addr, output bit[32] data, inout int n, const int k);
+  solve function int pick() {
+    return 3;
+  }
+  function void generic(type T, ref action a, struct s, numeric x);
+
+  import solve function add;
+  import target C function poke;
+  import function int ext_f(int x);
+  import static function void ext_g();
+  target C function void emit(int n) = """value {{n}}""";
+
+  import class ext_c : base_c, other_c {
+    int get(int i);
+  }
+
+  export solve top_c::act_a(int x, bit[4] y);
+  export target function add;
+}

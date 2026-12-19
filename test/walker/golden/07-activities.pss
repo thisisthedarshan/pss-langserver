@@ -1,0 +1,67 @@
+// Activities: traversals, labels, control statements, binds, symbols and scheduling constraints.
+
+component top_c {
+  pool [4] res_r rp;
+  bind rp *;
+
+  resource res_r { }
+  buffer buf_b { rand int v; }
+
+  action leaf_a {
+    rand int x;
+    rand int y;
+    output buf_b out;
+  }
+  action sink_a { input buf_b inp; }
+
+  action root_a {
+    leaf_a a1, a2;
+    sink_a s1;
+    rand int k;
+    int arr[3];
+    action int stamp;
+    constraint sequence { a1, a2 };
+
+    symbol pair_s(leaf_a first, int n) {
+      first;
+      do leaf_a with { x == n; };
+    }
+
+    activity {
+      a1;
+      a1 with { x < 5; };
+      do leaf_a;
+      lbl: do leaf_a {.x = 3, .y = k} with { y > x; };
+      seq_lbl: sequence {
+        a2;
+        s1;
+      }
+      parallel join_first (1) {
+        p1: a1;
+        p2: a2;
+      }
+      schedule join_branch (b1) { b1: a1; a2; }
+      select {
+        (k > 2)[3]: a1;
+        [1]: a2;
+      }
+      if (k == 1) a1; else a2;
+      cond_lbl: if (k == 2) { a1; } else { a2; }
+      match (k) {
+        [0..2]: a1;
+        default: a2;
+      }
+      foreach (e : arr[i]) {
+        a1 with { x == e + i; };
+      }
+      repeat (r : 3) { a1; }
+      repeat { a2; } while (k > 0);
+      reps: replicate (j : 2) rep_lbl[]: { a1; }
+      atomic { a1; a2; }
+      pair_s(a1, 4);
+      bind a1.out s1.inp;
+      constraint { k < 3; }
+      super;
+    }
+  }
+}
