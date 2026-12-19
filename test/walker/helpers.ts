@@ -20,7 +20,7 @@
 import { loadPssParser, PssParser, Tree } from '../../src/walker/parser';
 import { summarize } from '../../src/walker/pssWalker';
 import { RecoveryOptions, summarizeWithRecovery } from '../../src/walker/recovery';
-import { Decl, FileSummary, Role } from '../../src/walker/summary';
+import { Decl, FileSummary, RefFlag, Role } from '../../src/walker/summary';
 
 let parser: Promise<PssParser> | undefined;
 
@@ -40,7 +40,6 @@ export async function summarizeText(text: string): Promise<Summarized> {
   return { s: summarize(tree, text), tree, text };
 }
 
-/** The declarations called `name` (all of them, in order). */
 /** Like `summarizeText`, through the recovery (recovery.ts). */
 export async function summarizeRecovered(text: string, opts: RecoveryOptions = {}): Promise<Summarized> {
   const p = await getParser();
@@ -48,6 +47,7 @@ export async function summarizeRecovered(text: string, opts: RecoveryOptions = {
   return { s: summarizeWithRecovery(p, tree, text, opts), tree, text };
 }
 
+/** The declarations called `name` (all of them, in order). */
 export function declsNamed(s: FileSummary, name: string): Decl[] {
   return s.decls.filter((d) => d.name === name);
 }
@@ -95,7 +95,7 @@ export function chains(s: FileSummary): string[] {
   const rows = refs(s);
   const byHead = new Map<number, RefRow[]>();
   for (const r of rows) byHead.set(r.head, [...(byHead.get(r.head) ?? []), r]);
-  return [...byHead.values()].map((c) => c.map((r, i) => (i ? (r.flags & 1 || c[i - 1]!.flags & 1 ? '::' : '.') : '') + r.name).join('') + ':' + c[c.length - 1]!.roleName);
+  return [...byHead.values()].map((c) => c.map((r, i) => (i ? (c[i - 1]!.flags & RefFlag.NS ? '::' : '.') : '') + r.name).join('') + ':' + c[c.length - 1]!.roleName);
 }
 
 /** The kind of the scope a declaration sits in. */
