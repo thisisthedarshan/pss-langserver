@@ -311,3 +311,24 @@ component c {
           type: (integer_type)
           variable: (data_instantiation
             name: (identifier)))))))
+
+================================================================================
+Action forward declaration at file scope
+================================================================================
+
+action stray;
+component pss_top {
+  action start;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (misplaced_declaration
+    (action_forward_declaration
+      name: (identifier)))
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_forward_declaration
+        name: (identifier)))))

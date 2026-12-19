@@ -51,11 +51,12 @@ npm run grammar:check -- --report      # also writes .corpus/lrm-failures.html
 
 The report shows every failing example with its parse errors highlighted.
 
-Current results: 340 of the LRM's 368 examples parse. The other 28 are listed
+Current results: 341 of the LRM's 368 examples parse. The other 27 are listed
 in `scripts/lrm-known-failures.md`:
 - 14 have errors in the printed code;
-- 6 use forms that Annex B does not have;
-- 8 are not PSS programs (C code, a deliberately invalid example).
+- 4 put together parts from different scopes;
+- 2 use forms that Annex B does not have;
+- 7 are not PSS programs (C or C++ code, a deliberately invalid example).
 
 All 31 files of the pss-lab labs parse.
 
@@ -123,6 +124,11 @@ Each is commented at the rule.
 | `unique_constraint_item` | `;` twice after `{...}` | once | Syntax 64 and Example 151 |
 | `member_path_elem` | no `this` | `this` | reserved in Table 3, used in Example 243 (§17.1) |
 | `unary_expression` | no unary `+` | unary `+` | Table 22 (§8.7.1) lists it with `-` and `~` |
+| `action_forward_declaration` | none | `action name;` in a component | Example 222 (§16.3.4) |
+
+`action_forward_declaration` is a node of its own, so a walker can tell it
+from a full declaration. Annex B has no forward declarations: the walker
+should report one unless an `extend action` elsewhere gives it a body.
 
 ## License
 

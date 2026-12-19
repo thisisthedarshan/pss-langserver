@@ -40,6 +40,7 @@ module.exports = {
       $.component_data_declaration,
       $.component_pool_declaration,
       $.action_declaration,
+      $.action_forward_declaration,
       $.override_action_declaration,
       $.generic_constraint_declaration,
       $.object_bind_stmt,

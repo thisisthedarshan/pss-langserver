@@ -41,6 +41,12 @@ module.exports = {
 
   abstract_action_declaration: ($) => actionDeclaration($, true),
 
+  // Not in Annex B, which has no forward declarations. Example 222 (§16.3.4)
+  // declares `action start;` with no body. It gets a node of its own so a
+  // walker can tell it from a full declaration: it is valid only where an
+  // extension elsewhere gives the action a body.
+  action_forward_declaration: ($) => seq('action', field('name', $.identifier), ';'),
+
   override_action_declaration: ($) =>
     seq('override', 'action', field('name', $.identifier), field('body', $.action_body)),
 

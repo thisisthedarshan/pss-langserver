@@ -248,3 +248,38 @@ component c {
             (hierarchical_id
               (member_path_elem
                 name: (identifier)))))))))
+
+================================================================================
+Action forward declaration (Example 222)
+================================================================================
+
+component pss_top {
+  action start;
+  action read { }
+  c: cover {
+    activity {
+      do start;
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_forward_declaration
+        name: (identifier))
+      (action_declaration
+        name: (identifier)
+        body: (action_body))
+      (cover_stmt
+        label: (identifier)
+        body: (monitor_body
+          (monitor_activity_declaration
+            body: (monitor_activity_body
+              (action_type_traversal_stmt
+                type: (type_identifier
+                  name: (type_identifier_elem
+                    name: (identifier)))))))))))
