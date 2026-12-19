@@ -9,7 +9,9 @@ WebAssembly through `web-tree-sitter`, so one build works on every platform.
 | `parser.ts` | Loads the grammar (`tree-sitter-pss.wasm`) and parses text, fully or incrementally after an edit. Positions are UTF-16 offsets. |
 | `pssWalker.ts` | `summarize(tree, text)`: builds a file's summary. |
 | `recovery.ts` | `summarizeWithRecovery(parser, tree, text, { edited })`: the same, but when an unfinished statement makes the parser lose the file's structure, it blanks that statement and parses again. |
-| `doxygen.ts` | `parseDocComment(text, base)` and `docOf(summary, text, decl)`: read a doc comment. |
+| `doxygen.ts` | `parseDocComment(text, base)` and `docOf(summary, text, decl)`: read a doc comment (Doxygen, plus the vscode-pss parameter hints `@default`, `@range`, `@min`, `@max`). |
+| `docTable.ts` | `buildDocTable(summary, text)`: the doc comments of a file, parsed and linked to declarations and parameters, with doc problems; `docEntryOf`, `paramDocOf`, `docHitAt`, `docRefsTo`. Built apart from the summary, on demand. |
+| `docRender.ts` | Markdown for hover (`declMarkdown`, `paramMarkdown`), signature help (`signatureDocs`) and completion (`completionDetail`). |
 | `summary.ts` | The summary's types. |
 | `builder.ts`, `expressions.ts`, `diagnostics.ts`, `interfaceHash.ts` | Parts of the walker: building the tables, constant folding and `compile if` conditions, syntax diagnostics, the interface hash. |
 
@@ -43,7 +45,8 @@ npm run test:walker:update  # regenerate the golden .expected files after a deli
   checked by hand. Review every changed `.expected` file before committing it. Inputs that must
   not be committed (LRM examples, labs) can be kept in `test/walker/golden/local/`, which git
   ignores.
-- `walker.test.ts`, `doxygen.test.ts`: one rule per test.
+- `walker.test.ts`, `doxygen.test.ts`, `docTable.test.ts`: one rule per test. Each golden input with doc comments also
+  has a `NAME.docs.expected` file: its doc table, the hover text and the doc problems.
 - `corpus.test.ts`: every grammar corpus section, and the LRM examples and labs when present
   locally, through a structural audit (`audit.ts`), with timings.
 - `robustness.test.ts`: random truncations and edits (seeded: `PSS_FUZZ_SEED`,

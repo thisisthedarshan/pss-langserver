@@ -1,0 +1,30 @@
+entry 0 [3:1-6:4] doc -> component top_c@7:11
+  brief "Top of the design."
+  details "A documented component."
+  hover | Top of the design.
+        | 
+        | A documented component.
+entry 1 [8:3-9:39] doc -> componentField lanes@10:7
+  brief "The lane count."
+  details "Second line of the same comment."
+  hover | The lane count.
+        | 
+        | Second line of the same comment.
+entry 2 [12:3-12:38] plain -> componentField plain@13:7
+  details "A plain comment is attached too."
+  hover | A plain comment is attached too.
+entry 3 [19:17-19:49] doc -> componentField trailing@19:7
+  brief "Trailing doc for one field."
+  hover | Trailing doc for one field.
+entry 4 [20:17-20:50] doc -> componentField t1@20:7, componentField t2@20:11
+  brief "Trailing doc shared by both."
+  hover | Trailing doc shared by both.
+entry 5 [23:3-23:35] doc -> action doc_a@26:10
+  brief "Doc before an annotation."
+  hover | Doc before an annotation.
+entry 6 [29:8-29:24] doc -> enumItem A@29:5
+  brief "First item."
+  hover | First item.
+entry 7 [30:5-30:21] doc -> enumItem B@31:5
+  brief "Second item."
+  hover | Second item.

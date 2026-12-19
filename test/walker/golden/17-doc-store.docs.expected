@@ -1,0 +1,149 @@
+entry 0 [1:1-4:4] doc -> file
+  brief "Doc store golden: doc comments linked to what they document."
+  tag file ""
+  hover | Doc store golden: doc comments linked to what they document.
+entry 1 [7:3-22:6] doc -> function copy@23:16
+  brief "Copies a block of memory."
+  details "Runs on the DMA engine.\n\nUses `src` and `dst`, see the engine and\nthe transfer struct."
+  param src@13:17 (in) -> parameter src@23:29 "source address"
+  param dst@14:18 (out) -> parameter dst@23:42 "destination address"
+  param len@15:13 -> parameter len@23:51 "number of bytes" default `64`@16:33 range `[1..4096]`@16:43 [1, 4096]
+  param burst@17:13 -> parameter burst@23:65 "burst size" default `4`@17:59 min `1`@17:40 max `16`@17:47
+  returns "the number of bytes copied"
+  retval 0 "nothing was copied"
+  section note "Call only after reset."
+  section see "engine_c, xfer_s"
+  ref p src@10:14
+  ref p dst@10:25
+  ref ref engine_c@10:39
+  ref link xfer_s@11:12
+  ref see engine_c@21:11
+  ref see xfer_s@21:21
+  hover | Copies a block of memory.
+        | 
+        | Runs on the DMA engine.
+        | 
+        | Uses `src` and `dst`, see the engine and
+        | the transfer struct.
+        | 
+        | **Parameters**
+        | - `src` *(in)* — source address
+        | - `dst` *(out)* — destination address
+        | - `len` — number of bytes · Default: `64` · Range: `[1..4096]`
+        | - `burst` — burst size · Default: `4` · Min: `1` · Max: `16`
+        | 
+        | **Returns** the number of bytes copied
+        | 
+        | **Return values**
+        | - `0` — nothing was copied
+        | 
+        | **Note** Call only after reset.
+        | 
+        | **See also** engine_c, xfer_s
+entry 2 [25:3-30:32] doc -> function ext@31:24
+  brief "Imported with directions (only imported functions may have them, LRM 20.2)."
+  param a@26:19 (out) -> parameter a@31:38 "contradicts its declared direction"
+  param b@27:22 (inout) -> parameter b@31:51 "agrees"
+  param c@28:14 -> parameter c@31:65 "undirected in the comment: not checked"
+  param ghost@29:14 -> UNLINKED "not a parameter"
+  param a@30:14 -> parameter a@31:38 "documented twice"
+  hover | Imported with directions (only imported functions may have them, LRM 20.2).
+        | 
+        | **Parameters**
+        | - `a` *(out)* — contradicts its declared direction
+        | - `b` *(in, out)* — agrees
+        | - `c` — undirected in the comment: not checked
+        | - `ghost` — not a parameter
+        | - `a` — documented twice
+entry 3 [33:3-37:40] doc -> function bad_hints@38:17
+  brief "Hints that contradict each other."
+  param x@34:14 -> parameter x@38:31 "" range `[20..1]`@34:23 [20, 1]
+  param y@35:14 -> parameter y@38:38 "" min `9`@35:21 max `2`@35:28
+  param z@36:14 -> parameter z@38:45 "" default `50`@36:25 range `0..15`@36:35 [0, 15]
+  param w@37:14 -> parameter w@38:52 "" default `0`@37:39 range `(0, 8)`@37:23 [0 open, 8 open]
+  hover | Hints that contradict each other.
+        | 
+        | **Parameters**
+        | - `x` · Range: `[20..1]`
+        | - `y` · Min: `9` · Max: `2`
+        | - `z` · Default: `50` · Range: `0..15`
+        | - `w` · Default: `0` · Range: `(0, 8)`
+entry 4 [40:3-41:36] doc -> function no_params@42:17
+  brief "No parameters at all."
+  param nope@41:14 -> UNLINKED "documents nothing"
+  hover | No parameters at all.
+        | 
+        | **Parameters**
+        | - `nope` — documents nothing
+entry 5 [44:28-44:50] doc -> parameter a@44:24
+  brief "the first operand"
+  hover | the first operand
+entry 6 [45:28-45:54] doc -> parameter b@45:24
+  brief "the second operand"
+  hover | the second operand
+entry 7 [47:3-50:41] doc -> struct xfer_s@51:10
+  brief "A struct with template parameters."
+  tparam T@48:15 -> templateParam T@51:23 "the element type"
+  tparam N@49:15 -> templateParam N@51:30 "the depth" default `4`@49:36
+  tparam M@50:15 -> UNLINKED "not a template parameter"
+  hover | A struct with template parameters.
+        | 
+        | **Template parameters**
+        | - `T` — the element type
+        | - `N` — the depth · Default: `4`
+        | - `M` — not a template parameter
+entry 8 [52:24-52:42] doc -> field addr@52:18
+  brief "start address"
+  hover | start address
+entry 9 [55:3-55:47] doc -> component engine_c@56:13
+  brief "The engine."
+  deprecated "use engine2_c"
+  hover | **Deprecated** use engine2_c
+        | 
+        | The engine.
+entry 10 [57:5-58:35] doc -> covergroup cg@59:16
+  brief "A covergroup over one port."
+  param v@58:16 -> covergroupPort v@59:24 "the sampled value"
+  hover | A covergroup over one port.
+        | 
+        | **Parameters**
+        | - `v` — the sampled value
+entry 11 [64:3-65:22] plain -> struct plain_s@66:10
+  details "A plain comment: kept as text.\nIts second line."
+  hover | A plain comment: kept as text.
+        | Its second line.
+parameter hovers
+  parameter src@23:29 | *(in)* source address
+  parameter dst@23:42 | *(out)* destination address
+  parameter len@23:51 | number of bytes
+    | 
+    | Default: `64` · Range: `[1..4096]`
+  parameter burst@23:65 | burst size
+    | 
+    | Default: `4` · Min: `1` · Max: `16`
+  parameter a@31:38 | *(out)* contradicts its declared direction
+  parameter b@31:51 | *(in, out)* agrees
+  parameter c@31:65 | undirected in the comment: not checked
+  parameter x@38:31 | Range: `[20..1]`
+  parameter y@38:38 | Min: `9` · Max: `2`
+  parameter z@38:45 | Default: `50` · Range: `0..15`
+  parameter w@38:52 | Default: `0` · Range: `(0, 8)`
+  parameter a@44:24 | the first operand
+  parameter b@45:24 | the second operand
+  templateParam T@51:23 | the element type
+  templateParam N@51:30 | the depth
+    | 
+    | Default: `4`
+  covergroupPort v@59:24 | the sampled value
+problems
+  17:59-17:60 warning doc-hint: @default 4 does not match the declared default of 'burst', 8.
+  26:19-26:20 warning doc-param-direction: @param[out] says 'a' is output, but it is declared input. Change the comment to @param[in], or the declaration.
+  29:14-29:19 warning doc-param-unknown: 'ghost' is not a parameter of function 'ext'. Its parameters are: a, b, c.
+  30:14-30:15 warning doc-param-duplicate: 'a' is already documented by an earlier @param in this comment.
+  34:23-34:30 warning doc-hint: @range [20..1] is empty: its low bound 20 is above its high bound 1.
+  35:21-35:29 warning doc-hint: @min 9 is above @max 2.
+  36:25-36:27 warning doc-hint: @default 50 is outside @range 0..15.
+  37:39-37:40 warning doc-hint: @default 0 is outside @range (0, 8).
+  37:39-37:40 warning doc-hint: @default 0 does not match the declared default of 'w', 99.
+  41:14-41:18 warning doc-param-unknown: 'nope' is not a parameter of function 'no_params', which has no parameters. Remove this @param, or document the declaration it belongs to.
+  50:15-50:16 warning doc-param-unknown: 'M' is not a template parameter of struct 'xfer_s'. Its template parameters are: T, N.

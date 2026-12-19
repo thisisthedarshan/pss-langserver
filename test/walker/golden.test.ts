@@ -18,7 +18,9 @@
 /*
  * Golden tests: each test/walker/golden/NAME.pss (our own PSS, written for
  * these tests) is summarized and its dump compared with NAME.expected, which
- * was checked by hand. Inputs ending in `.recover.pss` go through the error
+ * was checked by hand. When the file has doc comments, its doc table (parsed
+ * docs, linked declarations, hover text, doc problems) is compared with
+ * NAME.docs.expected the same way. Inputs ending in `.recover.pss` go through the error
  * recovery (recovery.ts) and their dump starts with the repaired ranges.
  *
  * After a deliberate change to the walker, regenerate with
@@ -35,6 +37,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { test } from 'node:test';
 import { dump } from './dump';
+import { dumpDocs } from './dumpDocs';
+import { buildDocTable } from '../../src/walker/docTable';
 import { summarizeRecovered, summarizeText } from './helpers';
 import { REPO } from './inputs';
 
@@ -56,16 +60,35 @@ export async function goldenOutput(file: string): Promise<string> {
   return dump((await summarizeText(text)).s, text);
 }
 
+/** The doc table dump of a golden input, or undefined when it has no doc comments. */
+export async function goldenDocs(file: string): Promise<string | undefined> {
+  const text = fs.readFileSync(file, 'utf8');
+  const { s } = file.endsWith('.recover.pss') ? await summarizeRecovered(text) : await summarizeText(text);
+  const t = buildDocTable(s, text);
+  return t.entries.length || t.problems.length ? dumpDocs(t, s, text) : undefined;
+}
+
+function compare(name: string, expectedFile: string, actual: string): void {
+  if (UPDATE || !fs.existsSync(expectedFile)) {
+    fs.writeFileSync(expectedFile, actual);
+    if (!UPDATE) assert.fail(`${name}: no ${path.basename(expectedFile)}; wrote one from the current output. Review it, then rerun.`);
+    return;
+  }
+  assert.equal(actual, fs.readFileSync(expectedFile, 'utf8'), `${name}: the output differs from ${path.basename(expectedFile)}`);
+}
+
 for (const file of [...inputs(DIR), ...inputs(path.join(DIR, 'local'))]) {
   const name = path.relative(DIR, file);
   test(`golden ${name}`, async () => {
-    const expectedFile = file.replace(/\.pss$/, '.expected');
-    const actual = await goldenOutput(file);
-    if (UPDATE || !fs.existsSync(expectedFile)) {
-      fs.writeFileSync(expectedFile, actual);
-      if (!UPDATE) assert.fail(`${name}: no .expected file; wrote one from the current output. Review it, then rerun.`);
+    compare(name, file.replace(/\.pss$/, '.expected'), await goldenOutput(file));
+  });
+  test(`golden docs ${name}`, async () => {
+    const docsFile = file.replace(/\.pss$/, '.docs.expected');
+    const actual = await goldenDocs(file);
+    if (actual === undefined) {
+      assert.ok(!fs.existsSync(docsFile), `${name} has no doc comments, but ${path.basename(docsFile)} exists`);
       return;
     }
-    assert.equal(actual, fs.readFileSync(expectedFile, 'utf8'), `${name}: the summary differs from ${path.basename(expectedFile)}`);
+    compare(name, docsFile, actual);
   });
 }
