@@ -41,7 +41,8 @@
     "fs-extra": "^11.3.0",
     "lodash.debounce": "^4.0.8",
     "vscode-languageserver": "^9.0.1",
-    "vscode-languageserver-textdocument": "^1.0.12"
+    "vscode-languageserver-textdocument": "^1.0.12",
+    "web-tree-sitter": "0.27.3"
   },
   "scripts": {
     "build": "node genbuild.js && tsc",
@@ -53,6 +54,8 @@
     "test-parser": "node dist/parser/test.js",
     "grammar:generate": "cd src/grammar/treesitter && tree-sitter generate",
     "grammar:test": "cd src/grammar/treesitter && tree-sitter generate && tree-sitter test",
-    "grammar:check": "node src/grammar/treesitter/scripts/check-examples.mjs"
+    "grammar:check": "node src/grammar/treesitter/scripts/check-examples.mjs",
+    "grammar:wasm": "cd src/grammar/treesitter && tree-sitter generate && tree-sitter build --wasm -o tree-sitter-pss.wasm",
+    "test:walker": "tsc -p tsconfig.test.json && node --test .test-out/test/walker/"
   }
 }
