@@ -1,0 +1,67 @@
+/**
+ * @file
+ * @brief Doc store golden: doc comments linked to what they document.
+ */
+
+package dma_pkg {
+  /**
+   * Copies a block of memory. Runs on the DMA engine.
+   *
+   * Uses @p src and @p dst, see @ref engine_c "the engine" and
+   * @link xfer_s the transfer struct@endlink.
+   *
+   * @param[in] src    source address
+   * @param[out] dst   destination address
+   * @param len        number of bytes
+   *                   @default 64 @range [1..4096]
+   * @param burst      burst size @min 1 @max 16 @default 4
+   * @return the number of bytes copied
+   * @retval 0 nothing was copied
+   * @note Call only after reset.
+   * @see engine_c, xfer_s
+   */
+  function int copy(bit[32] src, bit[32] dst, int len = 64, int burst = 8);
+
+  /// Imported with directions (only imported functions may have them, LRM 20.2).
+  /// @param[out] a contradicts its declared direction
+  /// @param[in,out] b agrees
+  /// @param c undirected in the comment: not checked
+  /// @param ghost not a parameter
+  /// @param a documented twice
+  import function void ext(input int a, inout int b, output int c);
+
+  /// Hints that contradict each other.
+  /// @param x @range [20..1]
+  /// @param y @min 9 @max 2
+  /// @param z @default 50 @range 0..15
+  /// @param w @range (0, 8) @default 0
+  function void bad_hints(int x, int y, int z, int w = 99);
+
+  /// No parameters at all.
+  /// @param nope documents nothing
+  function void no_params();
+
+  function int add(int a,  ///< the first operand
+                   int b   /**< the second operand */);
+
+  /// A struct with template parameters.
+  /// @tparam T the element type
+  /// @tparam N the depth @default 4
+  /// @tparam M not a template parameter
+  struct xfer_s <type T, int N = 4> {
+    rand bit[32] addr; ///< start address
+  }
+
+  /** The engine. @deprecated use engine2_c */
+  component engine_c {
+    /// A covergroup over one port.
+    /// @param v the sampled value
+    covergroup cg (int v) {
+      coverpoint v;
+    }
+  }
+
+  // A plain comment: kept as text.
+  // Its second line.
+  struct plain_s { }
+}

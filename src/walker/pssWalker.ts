@@ -577,6 +577,56 @@ class Walker {
   }
 
   /**
+   * Attaches the doc comments inside a parameter list: a trailing doc comment
+   * after a parameter on its line (`int a, ///< doc`, or the block form `/**<`),
+   * continued by aligned comments on the next lines, or a comment run on the
+   * lines just before a parameter.
+   */
+  private listDocs(list: Node | null, items: { node: Node; id: number }[]): void {
+    if (!list || !items.length) return;
+    const byNode = new Map(items.map((i) => [i.node.id, i.id]));
+    let prev: { id: number; end: number } | undefined;
+    let run: [number, number] | undefined;
+    let trailing: { end: number; column: number; decl?: Decl } | undefined;
+    for (const k of list.namedChildren) {
+      if (k.type === 'comment') {
+        if (prev && TRAILING_DOC.test(this.slice(k)) && !this.text.slice(prev.end, k.startIndex).includes('\n')) {
+          const d = this.b.decls[prev.id]!;
+          const decl = d.doc ? undefined : d;
+          if (decl) decl.doc = [k.startIndex, k.endIndex];
+          trailing = { end: k.endIndex, column: this.column(k.startIndex), ...(decl ? { decl } : {}) };
+          run = undefined;
+          prev = undefined;
+          continue;
+        }
+        if (!this.startsLine(k.startIndex)) {
+          trailing = { end: k.endIndex, column: this.column(k.startIndex) };
+          run = undefined;
+          continue;
+        }
+        if (trailing && !this.blankBetween(trailing.end, k.startIndex) && this.column(k.startIndex) === trailing.column) {
+          if (trailing.decl) trailing.decl.doc = [trailing.decl.doc![0], k.endIndex];
+          trailing.end = k.endIndex;
+          continue;
+        }
+        trailing = undefined;
+        run = run && !this.blankBetween(run[1], k.startIndex) ? [run[0], k.endIndex] : [k.startIndex, k.endIndex];
+        continue;
+      }
+      trailing = undefined;
+      const id = byNode.get(k.id);
+      if (id === undefined) {
+        run = undefined;
+        continue;
+      }
+      const d = this.b.decls[id]!;
+      if (run && !this.blankBetween(run[1], k.startIndex) && !d.doc) d.doc = run;
+      run = undefined;
+      prev = { id, end: k.endIndex };
+    }
+  }
+
+  /**
    * Visits one item; if the walker fails on it (a bug, or a stack overflow on
    * absurd nesting), the failure becomes an `internal` diagnostic and the rest
    * of the file is still summarized. Scope and flag state is restored by the
@@ -629,8 +679,10 @@ class Walker {
   private templateParams(list: Node | null): number[] | undefined {
     if (!list) return undefined;
     const ids: number[] = [];
+    const items: { node: Node; id: number }[] = [];
     for (const p of list.namedChildren) {
       const name = p.childForFieldName('name');
+      const before = ids.length;
       switch (p.type) {
         case 'generic_type_param_decl': {
           const def = this.typeOf(p.childForFieldName('default'));
@@ -655,7 +707,9 @@ class Walker {
           break;
         }
       }
+      if (ids.length > before) items.push({ node: p, id: ids[before]! });
     }
+    this.listDocs(list, items);
     return ids;
   }
 
@@ -739,11 +793,13 @@ class Walker {
       return -1;
     }
     const type = this.typeOf(proto.childForFieldName('return_type'));
-    const params = this.params(proto.childForFieldName('parameters'));
+    const list = proto.childForFieldName('parameters');
+    const params = this.params(list);
     const id = this.decl('function', proto.childForFieldName('name'), n, { mods, ...(type ? { type } : {}), ...(detail ? { detail } : {}) });
     this.inScope('function', n, id, () => {
       const ids = params.map((p) => this.decl('parameter', p.name, p.node, { mods: p.mods, ...(p.type ? { type: p.type } : {}), ...(p.value ? { value: p.value } : {}) }));
       this.b.decls[id]!.params = ids;
+      this.listDocs(list, params.map((p, i) => ({ node: p.node, id: ids[i]! })));
       if (body) {
         this.inBody = true;
         body();
@@ -983,9 +1039,11 @@ class Walker {
 
   h_export_action(n: Node): void {
     this.typeOf(n.childForFieldName('action'), Role.EXPORT);
-    const params = this.params(n.childForFieldName('parameters'));
+    const list = n.childForFieldName('parameters');
+    const params = this.params(list);
     this.inScope('function', n, -1, () => {
-      for (const p of params) this.decl('parameter', p.name, p.node, { mods: p.mods, ...(p.type ? { type: p.type } : {}) });
+      const items = params.map((p) => ({ node: p.node, id: this.decl('parameter', p.name, p.node, { mods: p.mods, ...(p.type ? { type: p.type } : {}) }) }));
+      this.listDocs(list, items);
     });
   }
 
@@ -1049,12 +1107,14 @@ class Walker {
     const id = this.decl('covergroup', n.childForFieldName('name'), n);
     this.inScope('covergroup', n, id, () => {
       const params: number[] = [];
+      const items: { node: Node; id: number }[] = [];
       for (const p of n.namedChildren) {
         if (p.type !== 'covergroup_port') continue;
         const type = this.typeOf(p.childForFieldName('type'));
-        params.push(this.decl('covergroupPort', p.childForFieldName('name'), p, type ? { type } : {}));
+        items.push({ node: p, id: params[params.push(this.decl('covergroupPort', p.childForFieldName('name'), p, type ? { type } : {})) - 1]! });
       }
       if (params.length) this.b.decls[id]!.params = params;
+      this.listDocs(n, items);
       const body = n.childForFieldName('body');
       if (body) this.visitChildren(body);
     });
@@ -1137,12 +1197,14 @@ class Walker {
     const id = this.decl('symbol', n.childForFieldName('name'), n);
     this.inScope('symbol', n, id, () => {
       const params: number[] = [];
+      const items: { node: Node; id: number }[] = [];
       for (const p of n.namedChildren) {
         if (p.type !== 'symbol_param') continue;
         const type = this.typeOf(p.childForFieldName('type'));
-        params.push(this.decl('symbolParam', p.childForFieldName('name'), p, type ? { type } : {}));
+        items.push({ node: p, id: params[params.push(this.decl('symbolParam', p.childForFieldName('name'), p, type ? { type } : {})) - 1]! });
       }
       if (params.length) this.b.decls[id]!.params = params;
+      this.listDocs(n, items);
       const body = n.childForFieldName('body');
       if (body) this.inScope('activity', body, -1, () => this.visitChildren(body));
     });
@@ -1167,8 +1229,10 @@ class Walker {
       return t && t.type === 'type_category' ? ({ k: 'category', text: this.slice(t) } as TypeRef) : this.typeOf(t);
     });
     this.inScope('constraint', n, id, () => {
-      this.b.decls[id]!.params = params.map((p, i) =>
+      const ids = params.map((p, i) =>
         this.decl('parameter', p.childForFieldName('name'), p, { mods: p.childForFieldName('modifier') ? Mod.CONST : 0, ...(types[i] ? { type: types[i] } : {}) }));
+      this.b.decls[id]!.params = ids;
+      this.listDocs(n.childForFieldName('parameters'), params.map((p, i) => ({ node: p, id: ids[i]! })));
       this.inBody = true;
       this.constraintBody(n);
     });
