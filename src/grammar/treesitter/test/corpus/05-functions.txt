@@ -1,0 +1,224 @@
+================================================================================
+Function prototypes and definitions
+================================================================================
+
+package p {
+  function void reset();
+  function int add(int a, int b = 0);
+  pure function bit[32] mask(bit[32] v);
+  target function void hw(input int x, output int y);
+  solve function string name() { return "p"; }
+  static function void util(list<int> l) { l.clear(); }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_declaration
+    name: (package_id_path
+      (identifier))
+    body: (package_body
+      (function_decl
+        prototype: (function_prototype
+          return_type: (void_type)
+          name: (identifier)
+          parameters: (function_parameter_list_prototype)))
+      (function_decl
+        prototype: (function_prototype
+          return_type: (integer_type)
+          name: (identifier)
+          parameters: (function_parameter_list_prototype
+            (function_parameter
+              type: (integer_type)
+              name: (identifier))
+            (function_parameter
+              type: (integer_type)
+              name: (identifier)
+              default: (integer_number)))))
+      (function_decl
+        prototype: (function_prototype
+          return_type: (integer_type
+            width: (integer_number))
+          name: (identifier)
+          parameters: (function_parameter_list_prototype
+            (function_parameter
+              type: (integer_type
+                width: (integer_number))
+              name: (identifier)))))
+      (function_decl
+        platform: (platform_qualifier)
+        prototype: (function_prototype
+          return_type: (void_type)
+          name: (identifier)
+          parameters: (function_parameter_list_prototype
+            (function_parameter
+              direction: (function_parameter_dir)
+              type: (integer_type)
+              name: (identifier))
+            (function_parameter
+              direction: (function_parameter_dir)
+              type: (integer_type)
+              name: (identifier)))))
+      (procedural_function
+        platform: (platform_qualifier)
+        prototype: (function_prototype
+          return_type: (string_type)
+          name: (identifier)
+          parameters: (function_parameter_list_prototype))
+        body: (procedural_block
+          (procedural_return_stmt
+            value: (string_literal
+              (quoted_string)))))
+      (procedural_function
+        prototype: (function_prototype
+          return_type: (void_type)
+          name: (identifier)
+          parameters: (function_parameter_list_prototype
+            (function_parameter
+              type: (collection_type
+                element: (integer_type))
+              name: (identifier))))
+        body: (procedural_block
+          (procedural_void_function_call_stmt
+            call: (function_call
+              object: (member_path_elem
+                name: (identifier))
+              function: (identifier)
+              arguments: (function_parameter_list))))))))
+
+================================================================================
+Generic and varargs parameters
+================================================================================
+
+package p {
+  function void print(string fmt, type... args);
+  function void any_t(type t_arg, struct s_arg, ref action a_arg);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_declaration
+    name: (package_id_path
+      (identifier))
+    body: (package_body
+      (function_decl
+        prototype: (function_prototype
+          return_type: (void_type)
+          name: (identifier)
+          parameters: (function_parameter_list_prototype
+            (function_parameter
+              type: (string_type)
+              name: (identifier))
+            (varargs_parameter
+              type: (type_category)
+              name: (identifier)))))
+      (function_decl
+        prototype: (function_prototype
+          return_type: (void_type)
+          name: (identifier)
+          parameters: (function_parameter_list_prototype
+            (function_parameter
+              type: (type_category)
+              name: (identifier))
+            (function_parameter
+              type: (type_category)
+              name: (identifier))
+            (function_parameter
+              type: (ref_type_category)
+              type: (ref_type_category)
+              name: (identifier))))))))
+
+================================================================================
+Foreign functions and classes
+================================================================================
+
+package p {
+  import function reset;
+  import solve C function int get_id();
+  import target SV static function void tick();
+  target C function void f(int x) = """ f({{x}}); """;
+  import class drv : base_drv {
+    void start(int n);
+  }
+  export target function f;
+  export solve my_a(int a);
+  export my_b();
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_declaration
+    name: (package_id_path
+      (identifier))
+    body: (package_body
+      (import_function
+        name: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier))))
+      (import_function
+        platform: (platform_qualifier)
+        language: (identifier)
+        prototype: (function_prototype
+          return_type: (integer_type)
+          name: (identifier)
+          parameters: (function_parameter_list_prototype)))
+      (import_function
+        platform: (platform_qualifier)
+        language: (identifier)
+        prototype: (function_prototype
+          return_type: (void_type)
+          name: (identifier)
+          parameters: (function_parameter_list_prototype)))
+      (target_template_function
+        language: (identifier)
+        prototype: (function_prototype
+          return_type: (void_type)
+          name: (identifier)
+          parameters: (function_parameter_list_prototype
+            (function_parameter
+              type: (integer_type)
+              name: (identifier))))
+        template: (string_literal
+          (triple_quoted_string
+            (template_text)
+            (mustache_expression
+              expression: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier)))))
+            (template_text))))
+      (import_class_decl
+        name: (identifier)
+        super: (import_class_extends
+          (type_identifier
+            name: (type_identifier_elem
+              name: (identifier))))
+        body: (import_class_body
+          (import_class_function_decl
+            prototype: (function_prototype
+              return_type: (void_type)
+              name: (identifier)
+              parameters: (function_parameter_list_prototype
+                (function_parameter
+                  type: (integer_type)
+                  name: (identifier)))))))
+      (export_function
+        name: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier))))
+      (export_action
+        platform: (platform_qualifier)
+        action: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier)))
+        parameters: (function_parameter_list_prototype
+          (function_parameter
+            type: (integer_type)
+            name: (identifier))))
+      (export_action
+        action: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier)))
+        parameters: (function_parameter_list_prototype)))))

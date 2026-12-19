@@ -1,0 +1,21 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "pss",
+      "camelcase": "Pss",
+      "title": "PSS",
+      "scope": "source.pss",
+      "file-types": ["pss"],
+      "injection-regex": "^pss$"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "GPL-3.0-or-later",
+    "description": "Tree-sitter grammar for the Portable Test and Stimulus Standard (PSS) 3.1",
+    "authors": [{ "name": "Darshan" }],
+    "links": { "repository": "https://github.com/thisisthedarshan/pss-langserver" }
+  },
+  "bindings": { "c": false, "go": false, "java": false, "node": false, "python": false, "rust": false, "swift": false, "zig": false }
+}

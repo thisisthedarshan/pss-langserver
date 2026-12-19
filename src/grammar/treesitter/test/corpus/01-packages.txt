@@ -1,0 +1,264 @@
+================================================================================
+Empty package
+================================================================================
+
+package p { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_declaration
+    name: (package_id_path
+      (identifier))
+    body: (package_body)))
+
+================================================================================
+Nested package path
+================================================================================
+
+package a::b::c { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_declaration
+    name: (package_id_path
+      (identifier)
+      (identifier)
+      (identifier))
+    body: (package_body)))
+
+================================================================================
+Package imports
+================================================================================
+
+package top {
+  import base;
+  import base::*;
+  import base :: *;
+  import util as u;
+  import ::lib::types::*;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_declaration
+    name: (package_id_path
+      (identifier))
+    body: (package_body
+      (import_stmt
+        package: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier))))
+      (import_stmt
+        package: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier)))
+        (package_import_wildcard))
+      (import_stmt
+        package: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier)))
+        (package_import_wildcard))
+      (import_stmt
+        package: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier)))
+        (package_import_alias
+          alias: (identifier)))
+      (import_stmt
+        package: (type_identifier
+          scope: (type_identifier_elem
+            name: (identifier))
+          name: (type_identifier_elem
+            name: (identifier)))
+        (package_import_wildcard)))))
+
+================================================================================
+Abstract action and monitor in a package
+================================================================================
+
+package p {
+  abstract action base_a { }
+  abstract monitor base_m { }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_declaration
+    name: (package_id_path
+      (identifier))
+    body: (package_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body))
+      (monitor_declaration
+        name: (identifier)
+        body: (monitor_body)))))
+
+================================================================================
+Extend statements
+================================================================================
+
+extend action a { rand int x; }
+extend component c { int y; }
+extend struct s { bit z; }
+extend buffer b { }
+extend enum e { E3 }
+extend monitor m { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (extend_stmt
+    type: (type_identifier
+      name: (type_identifier_elem
+        name: (identifier)))
+    body: (action_body
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))))))
+  (extend_stmt
+    type: (type_identifier
+      name: (type_identifier_elem
+        name: (identifier)))
+    body: (component_body
+      (component_data_declaration
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))))))
+  (extend_stmt
+    kind: (struct_kind)
+    type: (type_identifier
+      name: (type_identifier_elem
+        name: (identifier)))
+    body: (struct_body
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))))))
+  (extend_stmt
+    kind: (struct_kind)
+    type: (type_identifier
+      name: (type_identifier_elem
+        name: (identifier)))
+    body: (struct_body))
+  (extend_stmt
+    type: (type_identifier
+      name: (type_identifier_elem
+        name: (identifier)))
+    body: (enum_body
+      (enum_item
+        name: (identifier))))
+  (extend_stmt
+    type: (type_identifier
+      name: (type_identifier_elem
+        name: (identifier)))
+    body: (monitor_body)))
+
+================================================================================
+Const field declarations
+================================================================================
+
+package p {
+  const int WIDTH = 32;
+  static const bit[4] MASK = 0xF, OTHER = 'b1010;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_declaration
+    name: (package_id_path
+      (identifier))
+    body: (package_body
+      (const_field_declaration
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier)
+            value: (integer_number))))
+      (const_field_declaration
+        declaration: (data_declaration
+          type: (integer_type
+            width: (integer_number))
+          variable: (data_instantiation
+            name: (identifier)
+            value: (integer_number))
+          variable: (data_instantiation
+            name: (identifier)
+            value: (based_number
+              value: (based_literal))))))))
+
+================================================================================
+Annotation declaration and use
+================================================================================
+
+annotation note_a {
+  string text = "none";
+  int level;
+}
+@note_a {.text = "hi", .level = 2}
+@::pkg::marker
+struct s { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (annotation_declaration
+    name: (identifier)
+    body: (annotation_body
+      (annotation_attr_field
+        declaration: (data_declaration
+          type: (string_type)
+          variable: (data_instantiation
+            name: (identifier)
+            value: (string_literal
+              (quoted_string)))))
+      (annotation_attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))))))
+  (annotation_usage
+    type: (type_identifier
+      name: (type_identifier_elem
+        name: (identifier)))
+    parameters: (annotation_params_list
+      (annotation_param_item
+        name: (identifier)
+        value: (string_literal
+          (quoted_string)))
+      (annotation_param_item
+        name: (identifier)
+        value: (integer_number))))
+  (annotation_usage
+    type: (type_identifier
+      scope: (type_identifier_elem
+        name: (identifier))
+      name: (type_identifier_elem
+        name: (identifier))))
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body)))
+
+================================================================================
+Typedef
+================================================================================
+
+typedef bit[8] byte_t;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (typedef_declaration
+    type: (integer_type
+      width: (integer_number))
+    name: (identifier)))

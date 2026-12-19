@@ -1,0 +1,484 @@
+================================================================================
+Traversals
+================================================================================
+
+component c {
+  action a {
+    sub_a s1;
+    activity {
+      s1;
+      s1 with { x > 0; };
+      do sub_a;
+      do sub_a with { y == 2; };
+      lbl: do sub_a;
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (action_handle_declaration
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            handle: (action_handle_instance
+              name: (identifier)))
+          (activity_declaration
+            body: (activity_body
+              (action_handle_traversal_stmt
+                handle: (identifier))
+              (action_handle_traversal_stmt
+                handle: (identifier)
+                constraints: (constraint_block
+                  (expression_constraint_item
+                    expression: (binary_expression
+                      left: (ref_path
+                        path: (hierarchical_id
+                          (member_path_elem
+                            name: (identifier))))
+                      right: (integer_number)))))
+              (action_type_traversal_stmt
+                type: (type_identifier
+                  name: (type_identifier_elem
+                    name: (identifier))))
+              (action_type_traversal_stmt
+                type: (type_identifier
+                  name: (type_identifier_elem
+                    name: (identifier)))
+                constraints: (constraint_block
+                  (expression_constraint_item
+                    expression: (binary_expression
+                      left: (ref_path
+                        path: (hierarchical_id
+                          (member_path_elem
+                            name: (identifier))))
+                      right: (integer_number)))))
+              (action_type_traversal_stmt
+                label: (identifier)
+                type: (type_identifier
+                  name: (type_identifier_elem
+                    name: (identifier)))))))))))
+
+================================================================================
+Sequence parallel schedule
+================================================================================
+
+component c {
+  action a {
+    activity {
+      sequence { do x_a; do y_a; }
+      parallel join_branch (l1, l2) { l1: do x_a; l2: do y_a; }
+      schedule join_first (1) { do x_a; do y_a; }
+      parallel join_none { do x_a; }
+      atomic { do x_a; }
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (activity_declaration
+            body: (activity_body
+              (activity_sequence_block_stmt
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (activity_parallel_stmt
+                join: (activity_join_spec
+                  label: (identifier)
+                  label: (identifier))
+                (action_type_traversal_stmt
+                  label: (identifier)
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))
+                (action_type_traversal_stmt
+                  label: (identifier)
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (activity_schedule_stmt
+                join: (activity_join_spec
+                  count: (integer_number))
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (activity_parallel_stmt
+                join: (activity_join_spec)
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (activity_atomic_block_stmt
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))))))))))
+
+================================================================================
+Repeat foreach replicate
+================================================================================
+
+component c {
+  action a {
+    activity {
+      repeat (3) { do x_a; }
+      repeat (i : 3) do x_a;
+      repeat { do x_a; } while (cond);
+      foreach (v : vals[i]) { do x_a with { val == v; }; }
+      replicate (n) do x_a;
+      replicate (j : n) rlbl[]: do x_a;
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (activity_declaration
+            body: (activity_body
+              (activity_repeat_stmt
+                count: (integer_number)
+                body: (activity_sequence_block_stmt
+                  (action_type_traversal_stmt
+                    type: (type_identifier
+                      name: (type_identifier_elem
+                        name: (identifier))))))
+              (activity_repeat_stmt
+                index: (identifier)
+                count: (integer_number)
+                body: (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (activity_repeat_stmt
+                body: (activity_sequence_block_stmt
+                  (action_type_traversal_stmt
+                    type: (type_identifier
+                      name: (type_identifier_elem
+                        name: (identifier)))))
+                condition: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier)))))
+              (activity_foreach_stmt
+                iterator: (identifier)
+                collection: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                index: (identifier)
+                body: (activity_sequence_block_stmt
+                  (action_type_traversal_stmt
+                    type: (type_identifier
+                      name: (type_identifier_elem
+                        name: (identifier)))
+                    constraints: (constraint_block
+                      (expression_constraint_item
+                        expression: (binary_expression
+                          left: (ref_path
+                            path: (hierarchical_id
+                              (member_path_elem
+                                name: (identifier))))
+                          right: (ref_path
+                            path: (hierarchical_id
+                              (member_path_elem
+                                name: (identifier))))))))))
+              (activity_replicate_stmt
+                count: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                body: (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (activity_replicate_stmt
+                index: (identifier)
+                count: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                label: (identifier)
+                body: (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))))))))))
+
+================================================================================
+Select if match
+================================================================================
+
+component c {
+  action a {
+    activity {
+      select {
+        do x_a;
+        (mode == 1)[40]: do y_a;
+        [20]: do z_a;
+      }
+      if (mode > 0) do x_a; else do y_a;
+      match (mode) {
+        [0]: do x_a;
+        default: { }
+      }
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (activity_declaration
+            body: (activity_body
+              (activity_select_stmt
+                (select_branch
+                  body: (action_type_traversal_stmt
+                    type: (type_identifier
+                      name: (type_identifier_elem
+                        name: (identifier)))))
+                (select_branch
+                  guard: (binary_expression
+                    left: (ref_path
+                      path: (hierarchical_id
+                        (member_path_elem
+                          name: (identifier))))
+                    right: (integer_number))
+                  weight: (integer_number)
+                  body: (action_type_traversal_stmt
+                    type: (type_identifier
+                      name: (type_identifier_elem
+                        name: (identifier)))))
+                (select_branch
+                  weight: (integer_number)
+                  body: (action_type_traversal_stmt
+                    type: (type_identifier
+                      name: (type_identifier_elem
+                        name: (identifier))))))
+              (activity_if_else_stmt
+                condition: (binary_expression
+                  left: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))
+                  right: (integer_number))
+                consequence: (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))
+                alternative: (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (activity_match_stmt
+                subject: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                (match_choice
+                  ranges: (open_range_list
+                    (open_range_value
+                      low: (integer_number)))
+                  body: (action_type_traversal_stmt
+                    type: (type_identifier
+                      name: (type_identifier_elem
+                        name: (identifier)))))
+                (match_choice
+                  body: (activity_sequence_block_stmt))))))))))
+
+================================================================================
+Bind constraint super and symbols
+================================================================================
+
+component c {
+  action a {
+    activity {
+      bind src.out dst.inp;
+      constraint x == y;
+      super;
+      sym(1);
+    }
+    symbol sym(int n) { repeat (n) do x_a; }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (activity_declaration
+            body: (activity_body
+              (activity_bind_stmt
+                source: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))
+                  (member_path_elem
+                    name: (identifier)))
+                target: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))
+                  (member_path_elem
+                    name: (identifier))))
+              (activity_constraint_stmt
+                constraints: (expression_constraint_item
+                  expression: (binary_expression
+                    left: (ref_path
+                      path: (hierarchical_id
+                        (member_path_elem
+                          name: (identifier))))
+                    right: (ref_path
+                      path: (hierarchical_id
+                        (member_path_elem
+                          name: (identifier)))))))
+              (activity_super_stmt)
+              (symbol_call
+                name: (identifier)
+                arguments: (function_parameter_list
+                  (integer_number)))))
+          (symbol_declaration
+            name: (identifier)
+            (symbol_param
+              type: (integer_type)
+              name: (identifier))
+            body: (activity_body
+              (activity_repeat_stmt
+                count: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                body: (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))))))))))
+
+================================================================================
+Labeled blocks, initializers and data fields
+================================================================================
+
+component c {
+  action a {
+    sub_a h;
+    activity {
+      action int count;
+      blk: sequence { h {.x = 1}; do sub_a {.y.z = 2} with { y.w > 0; }; }
+      par: parallel { do x_a; }
+      rep: repeat (count) { do x_a; }
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (action_handle_declaration
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            handle: (action_handle_instance
+              name: (identifier)))
+          (activity_declaration
+            body: (activity_body
+              (activity_data_field
+                declaration: (data_declaration
+                  type: (integer_type)
+                  variable: (data_instantiation
+                    name: (identifier))))
+              (labeled_activity_stmt
+                label: (identifier)
+                body: (activity_sequence_block_stmt
+                  (action_handle_traversal_stmt
+                    handle: (identifier)
+                    initializer: (action_initializer_list
+                      (action_initializer
+                        field: (hierarchical_id
+                          (member_path_elem
+                            name: (identifier)))
+                        value: (integer_number))))
+                  (action_type_traversal_stmt
+                    type: (type_identifier
+                      name: (type_identifier_elem
+                        name: (identifier)))
+                    initializer: (action_initializer_list
+                      (action_initializer
+                        field: (hierarchical_id
+                          (member_path_elem
+                            name: (identifier))
+                          (member_path_elem
+                            name: (identifier)))
+                        value: (integer_number)))
+                    constraints: (constraint_block
+                      (expression_constraint_item
+                        expression: (binary_expression
+                          left: (ref_path
+                            path: (hierarchical_id
+                              (member_path_elem
+                                name: (identifier))
+                              (member_path_elem
+                                name: (identifier))))
+                          right: (integer_number)))))))
+              (labeled_activity_stmt
+                label: (identifier)
+                body: (activity_parallel_stmt
+                  (action_type_traversal_stmt
+                    type: (type_identifier
+                      name: (type_identifier_elem
+                        name: (identifier))))))
+              (labeled_activity_stmt
+                label: (identifier)
+                body: (activity_repeat_stmt
+                  count: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))
+                  body: (activity_sequence_block_stmt
+                    (action_type_traversal_stmt
+                      type: (type_identifier
+                        name: (type_identifier_elem
+                          name: (identifier))))))))))))))

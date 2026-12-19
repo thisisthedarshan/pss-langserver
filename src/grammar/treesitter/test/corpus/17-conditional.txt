@@ -1,0 +1,86 @@
+================================================================================
+Compile if in bodies
+================================================================================
+
+package p {
+  compile if (compile has (debug_c)) {
+    component debug_c { }
+  } else {
+    struct placeholder_s { }
+  }
+}
+struct s {
+  compile if (MODE == 1) { int a; }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_declaration
+    name: (package_id_path
+      (identifier))
+    body: (package_body
+      (compile_if
+        condition: (compile_has_expr
+          path: (static_ref_path
+            member: (member_path_elem
+              name: (identifier))))
+        consequence: (compile_if_block)
+        consequence: (compile_if_block
+          (component_declaration
+            name: (identifier)
+            body: (component_body)))
+        consequence: (compile_if_block)
+        alternative: (compile_if_block)
+        alternative: (compile_if_block
+          (struct_declaration
+            kind: (struct_kind)
+            name: (identifier)
+            body: (struct_body)))
+        alternative: (compile_if_block))))
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (compile_if
+        condition: (binary_expression
+          left: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))
+          right: (integer_number))
+        consequence: (compile_if_block)
+        consequence: (compile_if_block
+          (attr_field
+            declaration: (data_declaration
+              type: (integer_type)
+              variable: (data_instantiation
+                name: (identifier)))))
+        consequence: (compile_if_block)))))
+
+================================================================================
+Compile assert
+================================================================================
+
+compile assert (WIDTH > 0, "width must be positive");
+compile assert (compile has (p::s));
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (compile_assert_stmt
+    condition: (binary_expression
+      left: (ref_path
+        path: (hierarchical_id
+          (member_path_elem
+            name: (identifier))))
+      right: (integer_number))
+    message: (string_literal
+      (quoted_string)))
+  (compile_assert_stmt
+    condition: (compile_has_expr
+      path: (static_ref_path
+        scope: (type_identifier_elem
+          name: (identifier))
+        member: (member_path_elem
+          name: (identifier))))))

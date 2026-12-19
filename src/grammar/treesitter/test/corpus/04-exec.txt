@@ -1,0 +1,163 @@
+================================================================================
+Procedural exec blocks
+================================================================================
+
+component c {
+  action a {
+    exec pre_solve { }
+    exec post_solve { super; }
+    exec body { x = 1; }
+    exec run_start { }
+    exec run_end { }
+    exec pre_body { }
+  }
+  exec init_down { }
+  exec init_up { }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (exec_block
+            kind: (exec_kind)
+            body: (procedural_block))
+          (exec_block
+            kind: (exec_kind)
+            body: (procedural_block
+              (exec_super_stmt)))
+          (exec_block
+            kind: (exec_kind)
+            body: (procedural_block
+              (procedural_assignment_stmt
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                operator: (assign_op)
+                right: (integer_number))))
+          (exec_block
+            kind: (exec_kind)
+            body: (procedural_block))
+          (exec_block
+            kind: (exec_kind)
+            body: (procedural_block))
+          (exec_block
+            kind: (exec_kind)
+            body: (procedural_block))))
+      (exec_block
+        kind: (exec_kind)
+        body: (procedural_block))
+      (exec_block
+        kind: (exec_kind)
+        body: (procedural_block)))))
+
+================================================================================
+Target-template exec blocks
+================================================================================
+
+component c {
+  action a {
+    exec body C = """ asm("nop"); """;
+    exec header SV = "import pkg::*;";
+    exec declaration C = """int v;""";
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (target_code_exec_block
+            kind: (exec_kind)
+            language: (identifier)
+            code: (string_literal
+              (triple_quoted_string
+                (template_text))))
+          (target_code_exec_block
+            kind: (exec_kind)
+            language: (identifier)
+            code: (string_literal
+              (quoted_string)))
+          (target_code_exec_block
+            kind: (exec_kind)
+            language: (identifier)
+            code: (string_literal
+              (triple_quoted_string
+                (template_text)))))))))
+
+================================================================================
+Exec file
+================================================================================
+
+component c {
+  exec file "out/{{name}}.c" = """// generated""";
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (target_file_exec_block
+        filename: (string_literal
+          (quoted_string))
+        code: (string_literal
+          (triple_quoted_string
+            (template_text)))))))
+
+================================================================================
+Exec block with a tag
+================================================================================
+
+component c {
+  action a {
+    exec body C = fast_tag: """ fast(); """;
+    exec body C = cfg_tag {.mode = 1}: """ cfg(); """;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (target_code_exec_block
+            kind: (exec_kind)
+            language: (identifier)
+            tag: (exec_block_tag
+              type: (type_identifier
+                name: (type_identifier_elem
+                  name: (identifier))))
+            code: (string_literal
+              (triple_quoted_string
+                (template_text))))
+          (target_code_exec_block
+            kind: (exec_kind)
+            language: (identifier)
+            tag: (exec_block_tag
+              type: (type_identifier
+                name: (type_identifier_elem
+                  name: (identifier)))
+              value: (struct_literal
+                (struct_literal_item
+                  name: (identifier)
+                  value: (integer_number))))
+            code: (string_literal
+              (triple_quoted_string
+                (template_text)))))))))

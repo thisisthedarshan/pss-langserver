@@ -1,0 +1,366 @@
+================================================================================
+Scalar types
+================================================================================
+
+struct s {
+  bit b1;
+  bit[8] b8;
+  int in [0..10, 20] ranged;
+  int[32] w;
+  bool flag = true;
+  string name = "s";
+  chandle h;
+  float32 f;
+  float64 d = 1.5e3;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type
+            width: (integer_number))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type
+            domain: (domain_open_range_list
+              (domain_open_range_value
+                low: (integer_number)
+                high: (integer_number))
+              (domain_open_range_value
+                low: (integer_number))))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type
+            width: (integer_number))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (bool_type)
+          variable: (data_instantiation
+            name: (identifier)
+            value: (bool_literal))))
+      (attr_field
+        declaration: (data_declaration
+          type: (string_type)
+          variable: (data_instantiation
+            name: (identifier)
+            value: (string_literal
+              (quoted_string)))))
+      (attr_field
+        declaration: (data_declaration
+          type: (chandle_type)
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (float_type)
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (float_type)
+          variable: (data_instantiation
+            name: (identifier)
+            value: (floating_point_number)))))))
+
+================================================================================
+Enums
+================================================================================
+
+enum color_e { RED, GREEN = 4, BLUE }
+struct s {
+  color_e c;
+  color_e in [RED, GREEN] rc;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (enum_declaration
+    name: (identifier)
+    body: (enum_body
+      (enum_item
+        name: (identifier))
+      (enum_item
+        name: (identifier)
+        value: (integer_number))
+      (enum_item
+        name: (identifier))))
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (attr_field
+        declaration: (data_declaration
+          type: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier)))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (enum_type
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            domain: (domain_open_range_list
+              (domain_open_range_value
+                low: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier)))))
+              (domain_open_range_value
+                low: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier)))))))
+          variable: (data_instantiation
+            name: (identifier)))))))
+
+================================================================================
+Collections and references
+================================================================================
+
+struct s {
+  array<int, 4> a;
+  list<string> l;
+  map<int, list<bit[8]>> m;
+  set<color_e> st;
+  list<array<int, 2>> nested;
+  ref sub_a r;
+  ref other_s o;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (attr_field
+        declaration: (data_declaration
+          type: (collection_type
+            element: (integer_type)
+            size: (integer_number))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (collection_type
+            element: (string_type))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (collection_type
+            key: (integer_type)
+            element: (collection_type
+              element: (integer_type
+                width: (integer_number))))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (collection_type
+            element: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier))))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (collection_type
+            element: (collection_type
+              element: (integer_type)
+              size: (integer_number)))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (reference_type
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier))))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (reference_type
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier))))
+          variable: (data_instantiation
+            name: (identifier)))))))
+
+================================================================================
+Templates
+================================================================================
+
+struct box_s<type T, int N = 2> { T items[N]; }
+struct use_s {
+  box_s<int> a;
+  box_s<bit[4], 8> b;
+  box_s<box_s<int>> c;
+  ::pkg::box_s<string, 3> d;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    template_parameters: (template_param_decl_list
+      (generic_type_param_decl
+        name: (identifier))
+      (value_param_decl
+        type: (integer_type)
+        name: (identifier)
+        default: (integer_number)))
+    body: (struct_body
+      (attr_field
+        declaration: (data_declaration
+          type: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier)))
+          variable: (data_instantiation
+            name: (identifier)
+            (array_dim
+              size: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))))))))
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (attr_field
+        declaration: (data_declaration
+          type: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier)
+              arguments: (template_param_value_list
+                (integer_type))))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier)
+              arguments: (template_param_value_list
+                (integer_type
+                  width: (integer_number))
+                (integer_number))))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier)
+              arguments: (template_param_value_list
+                (type_identifier
+                  name: (type_identifier_elem
+                    name: (identifier)
+                    arguments: (template_param_value_list
+                      (integer_type)))))))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (type_identifier
+            scope: (type_identifier_elem
+              name: (identifier))
+            name: (type_identifier_elem
+              name: (identifier)
+              arguments: (template_param_value_list
+                (string_type)
+                (integer_number))))
+          variable: (data_instantiation
+            name: (identifier)))))))
+
+================================================================================
+Attribute groups
+================================================================================
+
+struct s {
+  public:
+  int a;
+  private:
+  rand int b;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (attr_group
+        access: (access_modifier))
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_group
+        access: (access_modifier))
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier)))))))
+
+================================================================================
+Category type parameters
+================================================================================
+
+struct holder_s<type T, struct S : base_s = def_s, action A, component C, buffer B> { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    template_parameters: (template_param_decl_list
+      (generic_type_param_decl
+        name: (identifier))
+      (category_type_param_decl
+        category: (type_category)
+        name: (identifier)
+        restriction: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier)))
+        default: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier))))
+      (category_type_param_decl
+        category: (type_category)
+        name: (identifier))
+      (category_type_param_decl
+        category: (type_category)
+        name: (identifier))
+      (category_type_param_decl
+        category: (type_category)
+        name: (identifier)))
+    body: (struct_body)))

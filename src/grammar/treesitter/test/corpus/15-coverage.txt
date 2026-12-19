@@ -1,0 +1,346 @@
+================================================================================
+Covergroup declaration
+================================================================================
+
+covergroup cg_t(int v, bit[4] m) {
+  option.per_instance = true;
+  cp_v: coverpoint v {
+    bins low = [0..3];
+    bins mid[4] = [4..15];
+    bins rest[] = default;
+    ignore_bins skip = [100];
+    illegal_bins bad = [200..];
+  }
+  cp_m: coverpoint m iff (v > 0);
+  vxm: cross cp_v, cp_m {
+    bins one = vxm with (cp_v > 2);
+    ignore_bins zero = vxm with (cp_m == 0);
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (covergroup_declaration
+    name: (identifier)
+    (covergroup_port
+      type: (integer_type)
+      name: (identifier))
+    (covergroup_port
+      type: (integer_type
+        width: (integer_number))
+      name: (identifier))
+    body: (covergroup_body
+      (covergroup_option
+        name: (identifier)
+        value: (bool_literal))
+      (covergroup_coverpoint
+        name: (identifier)
+        expression: (ref_path
+          path: (hierarchical_id
+            (member_path_elem
+              name: (identifier))))
+        body: (coverpoint_body
+          (covergroup_coverpoint_binspec
+            kind: (bins_keyword)
+            name: (identifier)
+            bins: (coverpoint_bins
+              (covergroup_value_range
+                low: (integer_number)
+                high: (integer_number))))
+          (covergroup_coverpoint_binspec
+            kind: (bins_keyword)
+            name: (identifier)
+            count: (integer_number)
+            bins: (coverpoint_bins
+              (covergroup_value_range
+                low: (integer_number)
+                high: (integer_number))))
+          (covergroup_coverpoint_binspec
+            kind: (bins_keyword)
+            name: (identifier)
+            bins: (coverpoint_bins))
+          (covergroup_coverpoint_binspec
+            kind: (bins_keyword)
+            name: (identifier)
+            bins: (coverpoint_bins
+              (covergroup_value_range
+                low: (integer_number))))
+          (covergroup_coverpoint_binspec
+            kind: (bins_keyword)
+            name: (identifier)
+            bins: (coverpoint_bins
+              (covergroup_value_range
+                low: (integer_number))))))
+      (covergroup_coverpoint
+        name: (identifier)
+        expression: (ref_path
+          path: (hierarchical_id
+            (member_path_elem
+              name: (identifier))))
+        condition: (binary_expression
+          left: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))
+          right: (integer_number)))
+      (covergroup_cross
+        name: (identifier)
+        coverpoint: (identifier)
+        coverpoint: (identifier)
+        body: (cross_body
+          (covergroup_cross_binspec
+            kind: (bins_keyword)
+            name: (identifier)
+            cross: (identifier)
+            filter: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number)))
+          (covergroup_cross_binspec
+            kind: (bins_keyword)
+            name: (identifier)
+            cross: (identifier)
+            filter: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number))))))))
+
+================================================================================
+Covergroup instantiation
+================================================================================
+
+struct s {
+  rand int a;
+  cg_t cov(a, b);
+  cg_t cov2(.v(a), .m(b)) with { option.weight = 2; }
+  covergroup { coverpoint a; } inline_cov;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))))
+      (covergroup_type_instantiation
+        type: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier)))
+        name: (identifier)
+        ports: (covergroup_portmap_list
+          (hierarchical_id
+            (member_path_elem
+              name: (identifier)))
+          (hierarchical_id
+            (member_path_elem
+              name: (identifier)))))
+      (covergroup_type_instantiation
+        type: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier)))
+        name: (identifier)
+        ports: (covergroup_portmap_list
+          (covergroup_portmap
+            port: (identifier)
+            value: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))
+          (covergroup_portmap
+            port: (identifier)
+            value: (hierarchical_id
+              (member_path_elem
+                name: (identifier)))))
+        (covergroup_option
+          name: (identifier)
+          value: (integer_number)))
+      (inline_covergroup
+        body: (covergroup_body
+          (covergroup_coverpoint
+            expression: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))))
+        name: (identifier)))))
+
+================================================================================
+Monitors
+================================================================================
+
+component c {
+  monitor m : base_m {
+    sub_a a1;
+    sub_m mon;
+    activity {
+      sequence { a1; do sub_a; }
+      concat { mon; do other_m; }
+      eventually { do last_a; }
+      overlap { do x_a; do y_a; }
+      select { do x_a; do y_a; }
+      schedule { do x_a; do y_a; }
+      constraint a1.v > 0;
+    }
+    constraint mc { a1.v < 10; }
+  }
+  cover m;
+  lbl: cover { activity { do x_a; } }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (monitor_declaration
+        name: (identifier)
+        super: (super_spec
+          (type_identifier
+            name: (type_identifier_elem
+              name: (identifier))))
+        body: (monitor_body
+          (action_handle_declaration
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            handle: (action_handle_instance
+              name: (identifier)))
+          (action_handle_declaration
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            handle: (action_handle_instance
+              name: (identifier)))
+          (monitor_activity_declaration
+            body: (monitor_activity_body
+              (monitor_activity_sequence_block_stmt
+                (action_handle_traversal_stmt
+                  handle: (identifier))
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (monitor_activity_concat_stmt
+                (action_handle_traversal_stmt
+                  handle: (identifier))
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (monitor_activity_eventually_stmt
+                body: (monitor_activity_sequence_block_stmt
+                  (action_type_traversal_stmt
+                    type: (type_identifier
+                      name: (type_identifier_elem
+                        name: (identifier))))))
+              (monitor_activity_overlap_stmt
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (monitor_activity_select_stmt
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (monitor_activity_schedule_stmt
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (monitor_activity_constraint_stmt
+                constraints: (expression_constraint_item
+                  expression: (binary_expression
+                    left: (ref_path
+                      path: (hierarchical_id
+                        (member_path_elem
+                          name: (identifier))
+                        (member_path_elem
+                          name: (identifier))))
+                    right: (integer_number))))))
+          (monitor_constraint_declaration
+            name: (identifier)
+            body: (constraint_block
+              (expression_constraint_item
+                expression: (binary_expression
+                  left: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))
+                      (member_path_elem
+                        name: (identifier))))
+                  right: (integer_number)))))))
+      (cover_stmt
+        type: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier))))
+      (cover_stmt
+        label: (identifier)
+        body: (monitor_body
+          (monitor_activity_declaration
+            body: (monitor_activity_body
+              (action_type_traversal_stmt
+                type: (type_identifier
+                  name: (type_identifier_elem
+                    name: (identifier)))))))))))
+
+================================================================================
+Labeled monitor activity statements
+================================================================================
+
+monitor m {
+  activity {
+    first: concat { do x_a; do y_a; }
+    then: sequence { do z_a; }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (misplaced_declaration
+    (monitor_declaration
+      name: (identifier)
+      body: (monitor_body
+        (monitor_activity_declaration
+          body: (monitor_activity_body
+            (labeled_monitor_activity_stmt
+              label: (identifier)
+              body: (monitor_activity_concat_stmt
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))))
+            (labeled_monitor_activity_stmt
+              label: (identifier)
+              body: (monitor_activity_sequence_block_stmt
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier))))))))))))

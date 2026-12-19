@@ -1,0 +1,95 @@
+================================================================================
+Struct kinds
+================================================================================
+
+struct s { }
+buffer b : s { }
+stream st { }
+state sa { }
+resource r { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body))
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    super: (super_spec
+      (type_identifier
+        name: (type_identifier_elem
+          name: (identifier))))
+    body: (struct_body))
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body))
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body))
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body)))
+
+================================================================================
+Struct body items
+================================================================================
+
+struct packet_s {
+  rand bit[8] addr;
+  rand list<int> payload;
+  constraint addr != 0;
+  exec pre_solve { addr = 1; }
+  covergroup { coverpoint addr; } cov;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type
+            width: (integer_number))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (collection_type
+            element: (integer_type))
+          variable: (data_instantiation
+            name: (identifier))))
+      (constraint_declaration
+        body: (expression_constraint_item
+          expression: (binary_expression
+            left: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            right: (integer_number))))
+      (exec_block
+        kind: (exec_kind)
+        body: (procedural_block
+          (procedural_assignment_stmt
+            left: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            operator: (assign_op)
+            right: (integer_number))))
+      (inline_covergroup
+        body: (covergroup_body
+          (covergroup_coverpoint
+            expression: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))))
+        name: (identifier)))))

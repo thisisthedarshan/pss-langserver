@@ -1,0 +1,86 @@
+================================================================================
+Component body items
+================================================================================
+
+pure component top_c : base_c {
+  sub_c sub;
+  sub_c subs[2];
+  static const int N = 2;
+  pool mem_b mem_p;
+  pool [4] core_r cores, spares;
+  bind mem_p *;
+  bind cores { a.*, b.core };
+  action a { }
+  function void helper();
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    super: (super_spec
+      (type_identifier
+        name: (type_identifier_elem
+          name: (identifier))))
+    body: (component_body
+      (component_data_declaration
+        declaration: (data_declaration
+          type: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier)))
+          variable: (data_instantiation
+            name: (identifier))))
+      (component_data_declaration
+        declaration: (data_declaration
+          type: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier)))
+          variable: (data_instantiation
+            name: (identifier)
+            (array_dim
+              size: (integer_number)))))
+      (component_data_declaration
+        qualifier: (component_data_decl_qualifier)
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier)
+            value: (integer_number))))
+      (component_pool_declaration
+        type: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier)))
+        name: (identifier))
+      (component_pool_declaration
+        size: (integer_number)
+        type: (type_identifier
+          name: (type_identifier_elem
+            name: (identifier)))
+        name: (identifier)
+        name: (identifier))
+      (object_bind_stmt
+        pool: (hierarchical_id
+          (member_path_elem
+            name: (identifier)))
+        target: (object_bind_item_path))
+      (object_bind_stmt
+        pool: (hierarchical_id
+          (member_path_elem
+            name: (identifier)))
+        target: (object_bind_item_path
+          component: (component_path_elem
+            name: (identifier)))
+        target: (object_bind_item_path
+          action: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier)))
+          field: (identifier)))
+      (action_declaration
+        name: (identifier)
+        body: (action_body))
+      (function_decl
+        prototype: (function_prototype
+          return_type: (void_type)
+          name: (identifier)
+          parameters: (function_parameter_list_prototype))))))

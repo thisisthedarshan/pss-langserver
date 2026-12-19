@@ -1,0 +1,454 @@
+================================================================================
+Operator precedence
+================================================================================
+
+static const int A = 1 + 2 * 3 ** 2;
+static const bool B = a || b && c | d ^ e & f == g < h << i;
+static const int C = -x + ~y * !z;
+static const int C2 = +x - +1;
+static const int D = c ? a : b ? 1 : 2;
+static const bool E = x in [1..3] && y != 0;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (binary_expression
+          left: (integer_number)
+          right: (binary_expression
+            left: (integer_number)
+            right: (binary_expression
+              left: (integer_number)
+              right: (integer_number)))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (bool_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (binary_expression
+          left: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))
+          right: (binary_expression
+            left: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            right: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (binary_expression
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                right: (binary_expression
+                  left: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))
+                  right: (binary_expression
+                    left: (ref_path
+                      path: (hierarchical_id
+                        (member_path_elem
+                          name: (identifier))))
+                    right: (binary_expression
+                      left: (ref_path
+                        path: (hierarchical_id
+                          (member_path_elem
+                            name: (identifier))))
+                      right: (binary_expression
+                        left: (ref_path
+                          path: (hierarchical_id
+                            (member_path_elem
+                              name: (identifier))))
+                        right: (ref_path
+                          path: (hierarchical_id
+                            (member_path_elem
+                              name: (identifier)))))))))))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (binary_expression
+          left: (unary_expression
+            argument: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier)))))
+          right: (binary_expression
+            left: (unary_expression
+              argument: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier)))))
+            right: (unary_expression
+              argument: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (binary_expression
+          left: (unary_expression
+            argument: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier)))))
+          right: (unary_expression
+            argument: (integer_number))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (conditional_expression
+          condition: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))
+          consequence: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))
+          alternative: (conditional_expression
+            condition: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            consequence: (integer_number)
+            alternative: (integer_number))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (bool_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (binary_expression
+          left: (in_expression
+            left: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            ranges: (open_range_list
+              (open_range_value
+                low: (integer_number)
+                high: (integer_number))))
+          right: (binary_expression
+            left: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            right: (integer_number)))))))
+
+================================================================================
+Primaries
+================================================================================
+
+static const int A = (int) b;
+static const int B = (my_t) b;
+static const int C = (a) - b;
+static const bit[8] D = v[7:0];
+static const string E = s[2..];
+static const int F = super.x;
+static const int G = ::pkg::K;
+static const int H = obj.arr[2].f(1).g;
+static const int I = this.x;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (cast_expression
+          type: (integer_type)
+          value: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (cast_expression
+          type: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier)))
+          value: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (binary_expression
+          left: (paren_expression
+            (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier)))))
+          right: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type
+        width: (integer_number))
+      variable: (data_instantiation
+        name: (identifier)
+        value: (ref_path
+          path: (hierarchical_id
+            (member_path_elem
+              name: (identifier)))
+          slice: (slice
+            high: (integer_number)
+            low: (integer_number))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (string_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (ref_path
+          path: (hierarchical_id
+            (member_path_elem
+              name: (identifier)))
+          slice: (slice
+            low: (integer_number))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (ref_path
+          path: (hierarchical_id
+            (member_path_elem
+              name: (identifier)))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (ref_path
+          scope: (type_identifier_elem
+            name: (identifier))
+          path: (hierarchical_id
+            (member_path_elem
+              name: (identifier)))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (ref_path
+          path: (hierarchical_id
+            (member_path_elem
+              name: (identifier))
+            (member_path_elem
+              name: (identifier)
+              index: (integer_number))
+            (member_path_elem
+              name: (identifier)
+              arguments: (function_parameter_list
+                (integer_number)))
+            (member_path_elem
+              name: (identifier)))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (ref_path
+          path: (hierarchical_id
+            (member_path_elem
+              name: (this))
+            (member_path_elem
+              name: (identifier))))))))
+
+================================================================================
+Number literals
+================================================================================
+
+static const int A = 0;
+static const int B = 1_000;
+static const int C = 0x1F;
+static const int D = 0b1010;
+static const int E = 017;
+static const int F = 8'hFF;
+static const int G = 'sd42;
+static const int H = 4'b10_01;
+static const float64 I = 3.14;
+static const float64 J = 2e-3;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (integer_number))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (integer_number))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (integer_number))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (integer_number))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (integer_number))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (based_number
+          size: (integer_number)
+          value: (based_literal)))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (based_number
+          value: (based_literal)))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (based_number
+          size: (integer_number)
+          value: (based_literal)))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (float_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (floating_point_number))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (float_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (floating_point_number)))))
+
+================================================================================
+Aggregate literals
+================================================================================
+
+static const list<int> A = {};
+static const list<int> B = {1, 2, 3};
+static const map<int, string> C = {1: "a", 2: "b"};
+static const point_s D = {.x = 1, .y = 2};
+static const bool E = null == r;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (collection_type
+        element: (integer_type))
+      variable: (data_instantiation
+        name: (identifier)
+        value: (empty_aggregate_literal))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (collection_type
+        element: (integer_type))
+      variable: (data_instantiation
+        name: (identifier)
+        value: (value_list_literal
+          (integer_number)
+          (integer_number)
+          (integer_number)))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (collection_type
+        key: (integer_type)
+        element: (string_type))
+      variable: (data_instantiation
+        name: (identifier)
+        value: (map_literal
+          (map_literal_item
+            key: (integer_number)
+            value: (string_literal
+              (quoted_string)))
+          (map_literal_item
+            key: (integer_number)
+            value: (string_literal
+              (quoted_string)))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (type_identifier
+        name: (type_identifier_elem
+          name: (identifier)))
+      variable: (data_instantiation
+        name: (identifier)
+        value: (struct_literal
+          (struct_literal_item
+            name: (identifier)
+            value: (integer_number))
+          (struct_literal_item
+            name: (identifier)
+            value: (integer_number))))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (bool_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (binary_expression
+          left: (null_ref)
+          right: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier)))))))))
+
+================================================================================
+Escaped identifiers
+================================================================================
+
+static const int \bus+index = 1;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (integer_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (integer_number)))))

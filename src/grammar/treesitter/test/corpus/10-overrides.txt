@@ -1,0 +1,50 @@
+================================================================================
+Type and instance overrides
+================================================================================
+
+component c {
+  override {
+    type base_a with ext_a;
+    instance sub.x with ext_a;
+    compile if (FAST) { type base_a with fast_a; }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (override_declaration
+        (type_override
+          target: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier)))
+          override: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier))))
+        (instance_override
+          target: (hierarchical_id
+            (member_path_elem
+              name: (identifier))
+            (member_path_elem
+              name: (identifier)))
+          override: (type_identifier
+            name: (type_identifier_elem
+              name: (identifier))))
+        (compile_if
+          condition: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))
+          consequence: (compile_if_block)
+          consequence: (compile_if_block
+            (type_override
+              target: (type_identifier
+                name: (type_identifier_elem
+                  name: (identifier)))
+              override: (type_identifier
+                name: (type_identifier_elem
+                  name: (identifier)))))
+          consequence: (compile_if_block))))))

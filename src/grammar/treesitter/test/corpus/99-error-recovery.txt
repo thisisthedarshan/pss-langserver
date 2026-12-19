@@ -1,0 +1,313 @@
+================================================================================
+Action inside a struct
+================================================================================
+
+struct s {
+  int a;
+  action inner_a { int b; }
+  int c;
+}
+component k { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))))
+      (misplaced_declaration
+        (action_declaration
+          name: (identifier)
+          body: (action_body
+            (attr_field
+              declaration: (data_declaration
+                type: (integer_type)
+                variable: (data_instantiation
+                  name: (identifier)))))))
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))))))
+  (component_declaration
+    name: (identifier)
+    body: (component_body)))
+
+================================================================================
+Concrete action at package level
+================================================================================
+
+package p {
+  action a { rand int x; }
+  struct s { }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_declaration
+    name: (package_id_path
+      (identifier))
+    body: (package_body
+      (misplaced_declaration
+        (action_declaration
+          name: (identifier)
+          body: (action_body
+            (attr_field
+              declaration: (data_declaration
+                type: (integer_type)
+                variable: (data_instantiation
+                  name: (identifier)))))))
+      (struct_declaration
+        kind: (struct_kind)
+        name: (identifier)
+        body: (struct_body)))))
+
+================================================================================
+Exec block at file scope
+================================================================================
+
+exec body { x = 1; }
+component c { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (misplaced_declaration
+    (exec_block
+      kind: (exec_kind)
+      body: (procedural_block
+        (procedural_assignment_stmt
+          left: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))
+          operator: (assign_op)
+          right: (integer_number)))))
+  (component_declaration
+    name: (identifier)
+    body: (component_body)))
+
+================================================================================
+Constraint in a component
+================================================================================
+
+component c {
+  constraint x > 0;
+  int d;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (misplaced_declaration
+        (constraint_declaration
+          body: (expression_constraint_item
+            expression: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number)))))
+      (component_data_declaration
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier)))))))
+
+================================================================================
+Activity statement in an exec block
+================================================================================
+
+component c {
+  action a {
+    exec body { do b_a; x = 1; }
+    int e;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (exec_block
+            kind: (exec_kind)
+            body: (procedural_block
+              (misplaced_statement
+                (action_type_traversal_stmt
+                  type: (type_identifier
+                    name: (type_identifier_elem
+                      name: (identifier)))))
+              (procedural_assignment_stmt
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                operator: (assign_op)
+                right: (integer_number))))
+          (attr_field
+            declaration: (data_declaration
+              type: (integer_type)
+              variable: (data_instantiation
+                name: (identifier)))))))))
+
+================================================================================
+Component declared in an activity
+================================================================================
+
+component c {
+  action a { activity { component x_c { } do b_a; } }
+  action b_a { }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (activity_declaration
+            body: (activity_body
+              (misplaced_statement
+                (component_declaration
+                  name: (identifier)
+                  body: (component_body)))
+              (action_type_traversal_stmt
+                type: (type_identifier
+                  name: (type_identifier_elem
+                    name: (identifier))))))))
+      (action_declaration
+        name: (identifier)
+        body: (action_body)))))
+
+================================================================================
+Missing semicolon
+================================================================================
+
+component c {
+  action a {
+    int x
+    int y;
+  }
+  action b { }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (attr_field
+            declaration: (data_declaration
+              type: (integer_type)
+              variable: (data_instantiation
+                name: (identifier))
+              (MISSING ";")))
+          (attr_field
+            declaration: (data_declaration
+              type: (integer_type)
+              variable: (data_instantiation
+                name: (identifier))))))
+      (action_declaration
+        name: (identifier)
+        body: (action_body)))))
+
+================================================================================
+Incomplete initializer
+================================================================================
+
+component c {
+  int a = ;
+  int b;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (component_data_declaration
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))
+          (ERROR)))
+      (component_data_declaration
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier)))))))
+
+================================================================================
+Keyword used as a name
+================================================================================
+
+struct s {
+  int action;
+  int ok;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (ERROR)
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier)))))))
+
+================================================================================
+Unterminated directive in a template
+================================================================================
+
+component c {
+  exec init_up C = """{% if (x) %} no end""";
+  int after;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (ERROR
+        (exec_kind)
+        (identifier)
+        (ref_path
+          path: (hierarchical_id
+            (member_path_elem
+              name: (identifier))))
+        (template_text))
+      (component_data_declaration
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier)))))))

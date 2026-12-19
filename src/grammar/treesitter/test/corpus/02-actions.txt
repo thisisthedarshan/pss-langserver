@@ -1,0 +1,250 @@
+================================================================================
+Action with super type and template parameters
+================================================================================
+
+component c {
+  action child_a<int N = 4, type T> : base_a { }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        template_parameters: (template_param_decl_list
+          (value_param_decl
+            type: (integer_type)
+            name: (identifier)
+            default: (integer_number))
+          (generic_type_param_decl
+            name: (identifier)))
+        super: (super_spec
+          (type_identifier
+            name: (type_identifier_elem
+              name: (identifier))))
+        body: (action_body)))))
+
+================================================================================
+Flow and resource references
+================================================================================
+
+component c {
+  action move_a {
+    input data_b src;
+    output data_b dst;
+    lock bus_r bus;
+    share core_r cores[2];
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (flow_ref_field_declaration
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            field: (object_ref_field
+              name: (identifier)))
+          (flow_ref_field_declaration
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            field: (object_ref_field
+              name: (identifier)))
+          (resource_ref_field_declaration
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            field: (object_ref_field
+              name: (identifier)))
+          (resource_ref_field_declaration
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            field: (object_ref_field
+              name: (identifier)
+              (array_dim
+                size: (integer_number)))))))))
+
+================================================================================
+Field qualifiers and access modifiers
+================================================================================
+
+component c {
+  action a {
+    rand int x;
+    static const int K = 1;
+    private rand bit[4] y;
+    protected:
+    int z;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (attr_field
+            declaration: (data_declaration
+              type: (integer_type)
+              variable: (data_instantiation
+                name: (identifier))))
+          (attr_field
+            qualifier: (static_const)
+            qualifier: (static_const)
+            declaration: (data_declaration
+              type: (integer_type)
+              variable: (data_instantiation
+                name: (identifier)
+                value: (integer_number))))
+          (attr_field
+            access: (access_modifier)
+            declaration: (data_declaration
+              type: (integer_type
+                width: (integer_number))
+              variable: (data_instantiation
+                name: (identifier))))
+          (attr_group
+            access: (access_modifier))
+          (attr_field
+            declaration: (data_declaration
+              type: (integer_type)
+              variable: (data_instantiation
+                name: (identifier)))))))))
+
+================================================================================
+Action handles with initializers
+================================================================================
+
+component c {
+  action a {
+    sub_a s1, s2[4];
+    sub_a s3 {.x = 1, .y = 2};
+    sub_a s4 = {.x = 1};
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (action_handle_declaration
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            handle: (action_handle_instance
+              name: (identifier))
+            handle: (action_handle_instance
+              name: (identifier)
+              (array_dim
+                size: (integer_number))))
+          (action_handle_declaration
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            handle: (action_handle_instance
+              name: (identifier)
+              initializer: (action_initializer_list
+                (action_initializer
+                  field: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier)))
+                  value: (integer_number))
+                (action_initializer
+                  field: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier)))
+                  value: (integer_number)))))
+          (attr_field
+            declaration: (data_declaration
+              type: (type_identifier
+                name: (type_identifier_elem
+                  name: (identifier)))
+              variable: (data_instantiation
+                name: (identifier)
+                value: (struct_literal
+                  (struct_literal_item
+                    name: (identifier)
+                    value: (integer_number)))))))))))
+
+================================================================================
+Override action
+================================================================================
+
+component c {
+  override action a { }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (override_action_declaration
+        name: (identifier)
+        body: (action_body)))))
+
+================================================================================
+Scheduling constraints
+================================================================================
+
+component c {
+  action a {
+    sub_a x, y;
+    constraint sequence { x, y };
+    constraint parallel { x, y };
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (action_declaration
+        name: (identifier)
+        body: (action_body
+          (action_handle_declaration
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            handle: (action_handle_instance
+              name: (identifier))
+            handle: (action_handle_instance
+              name: (identifier)))
+          (activity_scheduling_constraint
+            (hierarchical_id
+              (member_path_elem
+                name: (identifier)))
+            (hierarchical_id
+              (member_path_elem
+                name: (identifier))))
+          (activity_scheduling_constraint
+            (hierarchical_id
+              (member_path_elem
+                name: (identifier)))
+            (hierarchical_id
+              (member_path_elem
+                name: (identifier)))))))))

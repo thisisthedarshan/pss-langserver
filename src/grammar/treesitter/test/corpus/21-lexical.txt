@@ -1,0 +1,300 @@
+================================================================================
+Comments
+================================================================================
+
+// line comment
+/* block
+   comment */
+struct s { /* inline */ int a; // trailing
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment)
+  (comment)
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (comment)
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))))
+      (comment))))
+
+================================================================================
+Quoted strings
+================================================================================
+
+static const string A = "plain";
+static const string B = "esc \" \\ \n \101";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (string_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (string_literal
+          (quoted_string)))))
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (string_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (string_literal
+          (quoted_string))))))
+
+================================================================================
+Triple-quoted string with text only
+================================================================================
+
+static const string A = """multi
+  line "quoted" ""twice"" { braces } // not a comment""";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (string_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (string_literal
+          (triple_quoted_string
+            (template_text)))))))
+
+================================================================================
+Mustache expressions
+================================================================================
+
+static const string A = """v={{x + 1}} n={{obj.name}}""";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (string_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (string_literal
+          (triple_quoted_string
+            (template_text)
+            (mustache_expression
+              expression: (binary_expression
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                right: (integer_number)))
+            (template_text)
+            (mustache_expression
+              expression: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))
+                  (member_path_elem
+                    name: (identifier)))))))))))
+
+================================================================================
+Control-flow directives
+================================================================================
+
+static const string A = """
+{% if (n > 1) %}many{% else if (n == 1) %}one{% else %}none{%%}
+{% repeat (i : 3) %}{{i}}{%%}
+{% foreach (e : l[k]) %}{{k}}={{e}}{%%}
+{% foreach (l[k]) %}{{k}}{%%}
+""";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (string_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (string_literal
+          (triple_quoted_string
+            (template_text)
+            (template_if
+              condition: (binary_expression
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                right: (integer_number))
+              (template_text)
+              (template_else_if
+                condition: (binary_expression
+                  left: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))
+                  right: (integer_number))
+                (template_text))
+              (template_else
+                (template_text)))
+            (template_text)
+            (template_repeat
+              index: (identifier)
+              count: (integer_number)
+              (mustache_expression
+                expression: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))))
+            (template_text)
+            (template_foreach
+              iterator: (identifier)
+              collection: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              index: (identifier)
+              (mustache_expression
+                expression: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier)))))
+              (template_text)
+              (mustache_expression
+                expression: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))))
+            (template_text)
+            (template_foreach
+              collection: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              index: (identifier)
+              (mustache_expression
+                expression: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))))
+            (template_text)))))))
+
+================================================================================
+Variable directives
+================================================================================
+
+static const string A = """{% int sum = 0, k; %}{% sum = sum + 1; %}{% else_flag = 1; %}{{sum}}""";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (string_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (string_literal
+          (triple_quoted_string
+            (template_variable_declaration
+              declaration: (procedural_data_declaration
+                type: (integer_type)
+                variable: (procedural_data_instantiation
+                  name: (identifier)
+                  value: (integer_number))
+                variable: (procedural_data_instantiation
+                  name: (identifier))))
+            (template_variable_assignment
+              left: (identifier)
+              right: (binary_expression
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                right: (integer_number)))
+            (template_variable_assignment
+              left: (identifier)
+              right: (integer_number))
+            (mustache_expression
+              expression: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier)))))))))))
+
+================================================================================
+Nested directives
+================================================================================
+
+static const string A = """{% if (a) %}{% if (b) %}ab{% else %}a{%%}{%%}""";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (string_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (string_literal
+          (triple_quoted_string
+            (template_if
+              condition: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              (template_if
+                condition: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                (template_text)
+                (template_else
+                  (template_text))))))))))
+
+================================================================================
+Embedded comments
+================================================================================
+
+static const string A = """
+{# block {{ignored}} {% if %}
+   comment #}
+{#} line comment {{ignored}}
+text""";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (string_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (string_literal
+          (triple_quoted_string
+            (template_text)
+            (template_comment)
+            (template_text)
+            (template_comment)
+            (template_text)))))))
+
+================================================================================
+More than three closing quotes
+================================================================================
+
+static const string A = """say "hi"""";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_field_declaration
+    declaration: (data_declaration
+      type: (string_type)
+      variable: (data_instantiation
+        name: (identifier)
+        value: (string_literal
+          (triple_quoted_string
+            (template_text)))))))

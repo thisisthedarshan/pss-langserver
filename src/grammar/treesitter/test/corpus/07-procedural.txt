@@ -1,0 +1,367 @@
+================================================================================
+Declarations and assignments
+================================================================================
+
+component c {
+  exec init_up {
+    int i = 0, j;
+    bit[8] arr[4];
+    i = 5;
+    i += 2;
+    j <<= 1;
+    arr[0] = 'hFF;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (exec_block
+        kind: (exec_kind)
+        body: (procedural_block
+          (procedural_data_declaration
+            type: (integer_type)
+            variable: (procedural_data_instantiation
+              name: (identifier)
+              value: (integer_number))
+            variable: (procedural_data_instantiation
+              name: (identifier)))
+          (procedural_data_declaration
+            type: (integer_type
+              width: (integer_number))
+            variable: (procedural_data_instantiation
+              name: (identifier)
+              (array_dim
+                size: (integer_number))))
+          (procedural_assignment_stmt
+            left: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            operator: (assign_op)
+            right: (integer_number))
+          (procedural_assignment_stmt
+            left: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            operator: (assign_op)
+            right: (integer_number))
+          (procedural_assignment_stmt
+            left: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            operator: (assign_op)
+            right: (integer_number))
+          (procedural_assignment_stmt
+            left: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier)
+                  index: (integer_number))))
+            operator: (assign_op)
+            right: (based_number
+              value: (based_literal))))))))
+
+================================================================================
+Control flow
+================================================================================
+
+component c {
+  exec init_up {
+    if (a > b) x = 1; else if (a == b) x = 0; else { x = -1; }
+    while (i < 10) { i += 1; }
+    repeat (4) { yield; }
+    repeat (k : 4) x += k;
+    repeat { i -= 1; } while (i > 0);
+    foreach (e : lst) { continue; }
+    foreach (lst[idx]) { break; }
+    return;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (exec_block
+        kind: (exec_kind)
+        body: (procedural_block
+          (procedural_if_else_stmt
+            condition: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier)))))
+            consequence: (procedural_assignment_stmt
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              operator: (assign_op)
+              right: (integer_number))
+            alternative: (procedural_if_else_stmt
+              condition: (binary_expression
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                right: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier)))))
+              consequence: (procedural_assignment_stmt
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                operator: (assign_op)
+                right: (integer_number))
+              alternative: (procedural_sequence_block_stmt
+                (procedural_assignment_stmt
+                  left: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))
+                  operator: (assign_op)
+                  right: (unary_expression
+                    argument: (integer_number))))))
+          (procedural_repeat_stmt
+            condition: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number))
+            body: (procedural_sequence_block_stmt
+              (procedural_assignment_stmt
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                operator: (assign_op)
+                right: (integer_number))))
+          (procedural_repeat_stmt
+            count: (integer_number)
+            body: (procedural_sequence_block_stmt
+              (procedural_yield_stmt)))
+          (procedural_repeat_stmt
+            index: (identifier)
+            count: (integer_number)
+            body: (procedural_assignment_stmt
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              operator: (assign_op)
+              right: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))))
+          (procedural_repeat_stmt
+            body: (procedural_sequence_block_stmt
+              (procedural_assignment_stmt
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                operator: (assign_op)
+                right: (integer_number)))
+            condition: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number)))
+          (procedural_foreach_stmt
+            iterator: (identifier)
+            collection: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            body: (procedural_sequence_block_stmt
+              (procedural_continue_stmt)))
+          (procedural_foreach_stmt
+            collection: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            index: (identifier)
+            body: (procedural_sequence_block_stmt
+              (procedural_break_stmt)))
+          (procedural_return_stmt))))))
+
+================================================================================
+Match statement
+================================================================================
+
+component c {
+  exec init_up {
+    match (v) {
+      [0..3]: x = 1;
+      [4, 5]: { x = 2; }
+      default: x = 3;
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (exec_block
+        kind: (exec_kind)
+        body: (procedural_block
+          (procedural_match_stmt
+            subject: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            (procedural_match_choice
+              ranges: (open_range_list
+                (open_range_value
+                  low: (integer_number)
+                  high: (integer_number)))
+              body: (procedural_assignment_stmt
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                operator: (assign_op)
+                right: (integer_number)))
+            (procedural_match_choice
+              ranges: (open_range_list
+                (open_range_value
+                  low: (integer_number))
+                (open_range_value
+                  low: (integer_number)))
+              body: (procedural_sequence_block_stmt
+                (procedural_assignment_stmt
+                  left: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))
+                  operator: (assign_op)
+                  right: (integer_number))))
+            (procedural_match_choice
+              body: (procedural_assignment_stmt
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                operator: (assign_op)
+                right: (integer_number)))))))))
+
+================================================================================
+Randomize and function calls
+================================================================================
+
+component c {
+  exec init_up {
+    randomize x, y with { x < y; };
+    (void) compute(1, 2);
+    obj.method();
+    ::pkg::util();
+    return add(1, 2);
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (exec_block
+        kind: (exec_kind)
+        body: (procedural_block
+          (procedural_randomization_stmt
+            target: (hierarchical_id
+              (member_path_elem
+                name: (identifier)))
+            target: (hierarchical_id
+              (member_path_elem
+                name: (identifier)))
+            constraints: (constraint_block
+              (expression_constraint_item
+                expression: (binary_expression
+                  left: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))
+                  right: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))))))
+          (procedural_void_function_call_stmt
+            call: (function_call
+              function: (identifier)
+              arguments: (function_parameter_list
+                (integer_number)
+                (integer_number))))
+          (procedural_void_function_call_stmt
+            call: (function_call
+              object: (member_path_elem
+                name: (identifier))
+              function: (identifier)
+              arguments: (function_parameter_list)))
+          (procedural_void_function_call_stmt
+            call: (function_call
+              scope: (type_identifier_elem
+                name: (identifier))
+              function: (identifier)
+              arguments: (function_parameter_list)))
+          (procedural_return_stmt
+            value: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier)
+                  arguments: (function_parameter_list
+                    (integer_number)
+                    (integer_number)))))))))))
+
+================================================================================
+Procedural compile if
+================================================================================
+
+component c {
+  exec init_up {
+    compile if (DEBUG) { trace(); } else { }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    name: (identifier)
+    body: (component_body
+      (exec_block
+        kind: (exec_kind)
+        body: (procedural_block
+          (compile_if
+            condition: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            consequence: (compile_if_block)
+            consequence: (compile_if_block
+              (procedural_void_function_call_stmt
+                call: (function_call
+                  function: (identifier)
+                  arguments: (function_parameter_list))))
+            consequence: (compile_if_block)
+            alternative: (compile_if_block)
+            alternative: (compile_if_block)))))))

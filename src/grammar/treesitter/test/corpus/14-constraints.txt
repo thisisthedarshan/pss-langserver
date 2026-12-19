@@ -1,0 +1,347 @@
+================================================================================
+Constraint blocks
+================================================================================
+
+struct s {
+  rand int x, y;
+  rand list<int> l;
+  constraint x < y;
+  constraint c1 { x > 0; y > 0; }
+  dynamic constraint d1 { x == 1; }
+  constraint { }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (attr_field
+        declaration: (data_declaration
+          type: (integer_type)
+          variable: (data_instantiation
+            name: (identifier))
+          variable: (data_instantiation
+            name: (identifier))))
+      (attr_field
+        declaration: (data_declaration
+          type: (collection_type
+            element: (integer_type))
+          variable: (data_instantiation
+            name: (identifier))))
+      (constraint_declaration
+        body: (expression_constraint_item
+          expression: (binary_expression
+            left: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            right: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier)))))))
+      (constraint_declaration
+        name: (identifier)
+        body: (constraint_block
+          (expression_constraint_item
+            expression: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number)))
+          (expression_constraint_item
+            expression: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number)))))
+      (constraint_declaration
+        name: (identifier)
+        body: (constraint_block
+          (expression_constraint_item
+            expression: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number)))))
+      (constraint_declaration
+        body: (constraint_block)))))
+
+================================================================================
+Constraint items
+================================================================================
+
+struct s {
+  constraint c {
+    if (x > 0) y == 1; else y == 2;
+    x == 0 -> y > 3;
+    foreach (e : l[i]) { e < i; }
+    forall (a_it : sub_a) { a_it.v > 0; }
+    soft x == 5;
+    default y == 10;
+    default disable y;
+    unique {x, y};
+    unique l[0..3];
+    dist x in [1 := 10, 2..5 :/ 20, 6];
+    dist (x + 1) in [0..7];
+    x in [1..4, 8..9];
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (constraint_declaration
+        name: (identifier)
+        body: (constraint_block
+          (if_constraint_item
+            condition: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number))
+            consequence: (expression_constraint_item
+              expression: (binary_expression
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                right: (integer_number)))
+            alternative: (expression_constraint_item
+              expression: (binary_expression
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                right: (integer_number))))
+          (implication_constraint_item
+            condition: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number))
+            consequence: (expression_constraint_item
+              expression: (binary_expression
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                right: (integer_number))))
+          (foreach_constraint_item
+            iterator: (identifier)
+            collection: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            index: (identifier)
+            body: (constraint_block
+              (expression_constraint_item
+                expression: (binary_expression
+                  left: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))
+                  right: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))))))
+          (forall_constraint_item
+            iterator: (identifier)
+            type: (type_identifier
+              name: (type_identifier_elem
+                name: (identifier)))
+            body: (constraint_block
+              (expression_constraint_item
+                expression: (binary_expression
+                  left: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))
+                      (member_path_elem
+                        name: (identifier))))
+                  right: (integer_number)))))
+          (soft_constraint_item
+            expression: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number)))
+          (default_constraint_item
+            field: (hierarchical_id
+              (member_path_elem
+                name: (identifier)))
+            value: (integer_number))
+          (default_disable_constraint_item
+            field: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))
+          (unique_constraint_item
+            field: (hierarchical_id
+              (member_path_elem
+                name: (identifier)))
+            field: (hierarchical_id
+              (member_path_elem
+                name: (identifier))))
+          (unique_constraint_item
+            field: (hierarchical_id
+              (member_path_elem
+                name: (identifier)))
+            slice: (array_slice
+              low: (integer_number)
+              high: (integer_number)))
+          (dist_directive
+            expression: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            (dist_item
+              range: (open_range_value
+                low: (integer_number))
+              weight: (dist_weight
+                value: (integer_number)))
+            (dist_item
+              range: (open_range_value
+                low: (integer_number)
+                high: (integer_number))
+              weight: (dist_weight
+                value: (integer_number)))
+            (dist_item
+              range: (open_range_value
+                low: (integer_number))))
+          (dist_directive
+            expression: (paren_expression
+              (binary_expression
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                right: (integer_number)))
+            (dist_item
+              range: (open_range_value
+                low: (integer_number)
+                high: (integer_number))))
+          (expression_constraint_item
+            expression: (in_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              ranges: (open_range_list
+                (open_range_value
+                  low: (integer_number)
+                  high: (integer_number))
+                (open_range_value
+                  low: (integer_number)
+                  high: (integer_number))))))))))
+
+================================================================================
+Generic constraints
+================================================================================
+
+struct s {
+  constraint is_pos(int v) { v > 0; }
+  static constraint in_range(const int lo, numeric hi) { x in [lo..hi]; }
+  constraint numeric bigger(numeric a, numeric b) (a > b) ? a : b;
+  constraint is_pos(x);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    kind: (struct_kind)
+    name: (identifier)
+    body: (struct_body
+      (generic_constraint_declaration
+        name: (identifier)
+        parameters: (generic_constraint_params
+          (generic_constraint_param
+            type: (integer_type)
+            name: (identifier)))
+        body: (constraint_block
+          (expression_constraint_item
+            expression: (binary_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              right: (integer_number)))))
+      (generic_constraint_declaration
+        name: (identifier)
+        parameters: (generic_constraint_params
+          (generic_constraint_param
+            type: (integer_type)
+            name: (identifier))
+          (generic_constraint_param
+            type: (type_category)
+            name: (identifier)))
+        body: (constraint_block
+          (expression_constraint_item
+            expression: (in_expression
+              left: (ref_path
+                path: (hierarchical_id
+                  (member_path_elem
+                    name: (identifier))))
+              ranges: (open_range_list
+                (open_range_value
+                  low: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))
+                  high: (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier))))))))))
+      (generic_constraint_declaration
+        type: (type_category)
+        name: (identifier)
+        parameters: (generic_constraint_params
+          (generic_constraint_param
+            type: (type_category)
+            name: (identifier))
+          (generic_constraint_param
+            type: (type_category)
+            name: (identifier)))
+        body: (expression_constraint_item
+          expression: (conditional_expression
+            condition: (paren_expression
+              (binary_expression
+                left: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))
+                right: (ref_path
+                  path: (hierarchical_id
+                    (member_path_elem
+                      name: (identifier))))))
+            consequence: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier))))
+            alternative: (ref_path
+              path: (hierarchical_id
+                (member_path_elem
+                  name: (identifier)))))))
+      (constraint_declaration
+        body: (expression_constraint_item
+          expression: (ref_path
+            path: (hierarchical_id
+              (member_path_elem
+                name: (identifier)
+                arguments: (function_parameter_list
+                  (ref_path
+                    path: (hierarchical_id
+                      (member_path_elem
+                        name: (identifier)))))))))))))
