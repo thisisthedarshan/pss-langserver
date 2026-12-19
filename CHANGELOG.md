@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- A Tree-sitter grammar for PSS 3.1 in `src/grammar/treesitter`, written from Annex B of the PSS 3.1 LRM. It is split into one file per Annex B section, with an external scanner for triple-quoted strings. It is not used by the language server yet.
+- Triple-quoted strings are parsed into mustache expressions, control-flow and variable directives, embedded comments and plain text.
+- Error recovery: declarations and statements outside their scope (an action in a struct, an exec block at file scope, `do` in an exec block) parse as `misplaced_*` nodes, so the code around them keeps its tree.
+- Grammar tests: one corpus file per Annex B section plus error recovery, and a stress test that parses every example of the LRM PDF and any directory of `.pss` files given to it.
+- `npm run grammar:generate`, `grammar:test` and `grammar:check` scripts, and `tree-sitter-cli` as a development dependency. The generated parser is not committed.
+
 ## [0.4.2] - 2025-05-14
 
 ### Fixed
