@@ -518,22 +518,42 @@ class Walker {
     let run: [number, number] | undefined;
     let annotations: TypeRef[] = [];
     let prev: { from: number; to: number; end: number; start: number } | undefined;
+    // The last comment that followed code on its line: comments on the next
+    // lines aligned with it continue it, rather than documenting what follows.
+    let trailing: { end: number; column: number; docs: Decl[] } | undefined;
     for (const k of kids) {
       if (k.type === 'comment') {
         const raw = this.slice(k);
         if (prev && TRAILING_DOC.test(raw) && !this.text.slice(prev.end, k.startIndex).includes('\n')) {
+          const docs: Decl[] = [];
           for (let d = prev.from; d < prev.to; d++) {
             const decl = this.b.decls[d]!;
-            if (decl.start === prev.start && !decl.doc) decl.doc = [k.startIndex, k.endIndex];
+            if (decl.start === prev.start && !decl.doc) {
+              decl.doc = [k.startIndex, k.endIndex];
+              docs.push(decl);
+            }
           }
+          run = undefined;
+          trailing = { end: k.endIndex, column: this.column(k.startIndex), docs };
+          continue;
+        }
+        if (!this.startsLine(k.startIndex)) {
+          run = undefined;
+          trailing = { end: k.endIndex, column: this.column(k.startIndex), docs: [] };
+          continue;
+        }
+        if (trailing && !this.blankBetween(trailing.end, k.startIndex) && this.column(k.startIndex) === trailing.column) {
+          for (const d of trailing.docs) d.doc = [d.doc![0], k.endIndex];
+          trailing.end = k.endIndex;
           run = undefined;
           continue;
         }
-        if (!this.startsLine(k.startIndex)) run = undefined;
-        else if (run && !this.blankBetween(run[1], k.startIndex)) run = [run[0], k.endIndex];
+        trailing = undefined;
+        if (run && !this.blankBetween(run[1], k.startIndex)) run = [run[0], k.endIndex];
         else run = [k.startIndex, k.endIndex];
         continue;
       }
+      trailing = undefined;
       if (k.type === 'annotation_usage') {
         if (run && this.blankBetween(run[1], k.startIndex)) run = undefined;
         const t = this.annotation(k);
@@ -571,6 +591,13 @@ class Walker {
       this.pendingOwner = null;
       this.b.diagnostics.push({ start: k.startIndex, end: k.endIndex, severity: 2, code: 'internal', message: `The language server could not read this ${k.type.replace(/_/g, ' ')}: ${(e as Error).message}` });
     }
+  }
+
+  /** The UTF-16 column of an offset. */
+  private column(offset: number): number {
+    let i = offset;
+    while (i > 0 && this.text.charCodeAt(i - 1) !== 10 && this.text.charCodeAt(i - 1) !== 13) i--;
+    return offset - i;
   }
 
   private startsLine(offset: number): boolean {

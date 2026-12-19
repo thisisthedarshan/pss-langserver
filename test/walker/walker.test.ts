@@ -195,6 +195,24 @@ test('doc comments: leading runs attach, a blank line detaches, trailing //!< at
   assert.equal(doc('d'), undefined);
 });
 
+test('comments aligned under a trailing comment continue it; one at the code\'s indentation documents the next item', async () => {
+  const text = `component c {
+  int a; // trailing, continued
+         // on this line
+  int b;
+  int e; //!< doc of e,
+         //!< continued
+  int f; // trailing
+  // doc of g
+  int g;
+}`;
+  const { s } = await summarizeText(text);
+  const doc = (n: string) => { const d = decl(s, n).doc; return d ? text.slice(d[0], d[1]) : undefined; };
+  assert.equal(doc('b'), undefined);
+  assert.equal(doc('e'), '//!< doc of e,\n         //!< continued');
+  assert.equal(doc('g'), '// doc of g');
+});
+
 test('a comment above a loop is not the loop variable\'s doc', async () => {
   const { s } = await summarizeText('component c { exec body {\n  // loop\n  repeat (i : 2) { }\n} }');
   assert.equal(decl(s, 'i').doc, undefined);
