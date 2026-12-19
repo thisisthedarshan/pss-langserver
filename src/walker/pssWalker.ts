@@ -72,6 +72,11 @@ export function summarize(tree: Tree, text: string): FileSummary {
 
 export function lineStarts(text: string): Uint32Array {
   const starts = [0];
+  if (text.indexOf('\r') < 0) {
+    // The common case: indexOf runs natively.
+    for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) starts.push(i + 1);
+    return Uint32Array.from(starts);
+  }
   for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i);
     if (c === 10) starts.push(i + 1);

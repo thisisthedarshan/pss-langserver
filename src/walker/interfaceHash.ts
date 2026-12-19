@@ -64,7 +64,9 @@ export function typeText(t: TypeRef | undefined): string {
 }
 
 export function interfaceHash(b: SummaryBuilder): string {
-  const h = createHash('sha256');
+  // Lines are collected and hashed once: one native call instead of one per line.
+  const lines: string[] = [];
+  const h = { update: (line: string) => lines.push(line) };
   const scopePath: string[] = [];
   for (const s of b.scopes) {
     const owner = s.decl >= 0 ? b.decls[s.decl]! : undefined;
@@ -95,5 +97,5 @@ export function interfaceHash(b: SummaryBuilder): string {
     if (!c.iface) continue;
     h.update(['C', cond(c.parent), c.parentBranch, JSON.stringify(c.expr, (_, v) => (typeof v === 'bigint' ? `${v}n` : v))].join('\u0001') + '\n');
   }
-  return h.digest('hex');
+  return createHash('sha256').update(lines.join('')).digest('hex');
 }
