@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Error recovery: declarations and statements outside their scope (an action in a struct, an exec block at file scope, `do` in an exec block) parse as `misplaced_*` nodes, so the code around them keeps its tree.
 - Grammar tests: one corpus file per Annex B section plus error recovery, and a stress test that parses every example of the LRM PDF and any directory of `.pss` files given to it.
 - `npm run grammar:generate`, `grammar:test` and `grammar:check` scripts, and `tree-sitter-cli` as a development dependency. The generated parser is not committed.
+- A walker (`src/walker/`) that turns the Tree-sitter tree of a file into a summary for the language server's features: scopes, declarations with their types, modifiers, values and doc comments, every name reference with how it is used (type, read, write, call, traversal, ...), imports, extensions, assignments, `compile if` conditions and syntax diagnostics, plus a hash of what other files can see. The grammar is loaded as WebAssembly through `web-tree-sitter`, so one build works on every platform. It is not used by the language server yet.
+- Error recovery for partly typed code: when an unfinished statement makes the parser lose the structure of the whole file, the walker blanks that statement out and parses again, so the file's components, actions and locals stay available while typing, and reports the unfinished statement itself.
 
 ## [0.4.2] - 2025-05-14
 
