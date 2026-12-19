@@ -996,8 +996,9 @@ class Walker {
     this.refFields(n, 'resourceRef', n.childForFieldName('claim')?.type === 'lock' ? Mod.LOCK : Mod.SHARE);
   }
 
+  /** A prototype only (20.2.1): the definition comes separately (20.3, 20.4, 20.6). */
   h_function_decl(n: Node): void {
-    this.func(n, n.childForFieldName('prototype'), this.mods(n), undefined, undefined);
+    this.func(n, n.childForFieldName('prototype'), this.mods(n), 'prototype', undefined);
   }
 
   h_procedural_function(n: Node): void {
@@ -1079,6 +1080,8 @@ class Walker {
       ...(alias ? { alias: this.slice(alias) } : {}),
       start: n.startIndex,
       end: n.endIndex,
+      cond: this.cond,
+      branch: this.branch,
     });
   }
 

@@ -26,7 +26,7 @@
  */
 
 /** Bumped whenever the shape or meaning of a summary changes (cached summaries are then rebuilt). */
-export const SUMMARY_VERSION = 1;
+export const SUMMARY_VERSION = 2;
 
 export type ScopeKind =
   | 'file' | 'package' | 'component' | 'action' | 'struct' | 'monitor' | 'enum' | 'annotation'
@@ -137,7 +137,7 @@ export interface Decl {
   /** Ordinal among declarations other files can see; -1 inside function, exec and constraint bodies. */
   iface: number;
   mods: number;
-  /** Struct kind, exec kind, platform, function source (`import`, `target template`)... */
+  /** Struct kind, exec kind, platform, function source (`prototype`, `import`, `target template`)... */
   detail?: string;
   /** Declared type; the return type of a function; the base type of an enum or typedef target. */
   type?: TypeRef;
@@ -224,6 +224,9 @@ export interface Import {
   alias?: string;
   start: number;
   end: number;
+  /** Innermost `compile if` the import sits under (§18.1.3 allows conditional imports), -1 for none. */
+  cond: number;
+  branch: boolean;
 }
 
 export interface Extension {

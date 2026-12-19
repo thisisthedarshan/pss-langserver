@@ -88,7 +88,7 @@ export function interfaceHash(b: SummaryBuilder): string {
     );
   }
   for (const i of b.imports) {
-    h.update(['I', i.kind, i.global, i.path.map((p) => p.name).join('::'), i.alias ?? '', scopePath[i.scope]].join('\u0001') + '\n');
+    h.update(['I', i.kind, i.global, i.path.map((p) => p.name).join('::'), i.alias ?? '', scopePath[i.scope], `${cond(i.cond)}:${i.branch}`].join('\u0001') + '\n');
   }
   for (const e of b.extensions) {
     h.update(['E', e.kind, typeText(e.target), e.pkg, scopePath[e.scope], `${cond(e.cond)}:${e.branch}`].join('\u0001') + '\n');

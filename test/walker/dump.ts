@@ -109,7 +109,7 @@ export function dump(s: FileSummary, text: string): string {
     }
   };
   walk(0, '');
-  for (const i of s.imports) out.push(`import ${i.kind} ${i.global ? '::' : ''}${i.path.map((p) => p.name).join('::')}${i.alias ? ` as ${i.alias}` : ''} in ${s.scopes[i.scope]!.kind} ${range(i.start, i.end)}`);
+  for (const i of s.imports) out.push(`import ${i.kind} ${i.global ? '::' : ''}${i.path.map((p) => p.name).join('::')}${i.alias ? ` as ${i.alias}` : ''} in ${s.scopes[i.scope]!.kind}${i.cond >= 0 ? ` if#${i.cond}=${i.branch}` : ''} ${range(i.start, i.end)}`);
   for (const e of s.extensions) out.push(`extension ${e.kind} ${typeText(e.target)} pkg=${e.pkg || '(global)'} body#${e.scope}${e.cond >= 0 ? ` if#${e.cond}=${e.branch}` : ''} ${range(e.start, e.end)}`);
   for (const a of s.assignments) out.push(`assign ${s.strings[s.refs.name[a.ref]!]}@${pos(s.refs.start[a.ref]!)} ${a.op}${a.value ? ' ' + v(a.value) : ''} in ${s.scopes[a.scope]!.kind}`);
   s.conditions.forEach((c, i) => out.push(`condition #${i}${c.parent >= 0 ? ` in #${c.parent}=${c.parentBranch}` : ''}${c.iface ? '' : ' local'} ${JSON.stringify(c.expr, (_, x) => (typeof x === 'bigint' ? `${x}n` : x))} ${range(c.start, c.end)}`));

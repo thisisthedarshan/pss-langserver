@@ -1,4 +1,4 @@
-scope file [1:1-36:1]
+scope file [1:1-47:1]
   package cfg_pkg @3:9 iface#0 [3:1-6:2]
   scope package of package cfg_pkg pkg=cfg_pkg [3:1-6:2]
     constField WIDTH @4:13 {const} : int = `32` (= 32n) iface#1 [4:3-4:24]
@@ -26,9 +26,21 @@ scope file [1:1-36:1]
     scope function of function f [30:3-34:4]
       ref DEBUG READ @31:17
       variable local_dbg @32:11 : int = `1` (= 1n) local if#4=true [32:7-32:25]
+  package cond_imports_pkg @39:9 iface#12 [39:1-46:2]
+  scope package of package cond_imports_pkg pkg=cond_imports_pkg [39:1-46:2]
+    ref WIDTH READ @40:15
+    ref cfg_pkg::WIDTH IMPORT @41:12,41:21
+    ref cfg_pkg IMPORT @43:12
+    struct uses_s @45:10 (struct) iface#13 [45:3-45:34]
+    scope struct(struct) of struct uses_s pkg=cond_imports_pkg [45:3-45:34]
+      field v @45:30 : bit[WIDTH] iface#14 [45:19-45:32]
+      ref WIDTH READ @45:23
 import wildcard cfg_pkg in file [8:1-8:19]
+import explicit cfg_pkg::WIDTH in package if#5=true [41:5-41:27]
+import wildcard cfg_pkg in package if#5=false [43:5-43:23]
 condition #0 {"op":"==","args":[{"op":"ref","path":"WIDTH"},{"op":"lit","v":"32n"}]} [10:1-14:2]
 condition #1 {"op":"has","path":"word_s"} [16:1-20:2]
 condition #2 in #1=true {"op":"&&","args":[{"op":"ref","path":"DEBUG"},{"op":">","args":[{"op":"ref","path":"WIDTH"},{"op":"lit","v":"16n"}]}]} [17:3-19:4]
 condition #3 {"op":"ref","path":"DEBUG"} [24:3-28:4]
 condition #4 local {"op":"ref","path":"DEBUG"} [31:5-33:6]
+condition #5 {"op":"==","args":[{"op":"ref","path":"WIDTH"},{"op":"lit","v":"32n"}]} [40:3-44:4]
