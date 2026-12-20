@@ -90,6 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every enum item of the core library has a description (message verbosity levels, file options, allocation modes, register access, endianness, target language).
 - Number hover: each bit can be a link that flips it. A client opts in with the initialization option `numberBitEdits: { command, token }`; each link runs that command with the document, the literal's range and text (its minus included when the minus is a sign, as in `v += -5`, but not in `a-5` or `v -= 5`), the bit, the width the hover shows and the token, and the client works out the new text. A sized literal's bits past its size, a sized literal with a minus, a literal too wide for its size and representations past 128 bits have no links.
 - Domain check (`domain-value`): a constraint comparing a field with a constant (`==`, `<`, `<=`, `>`, `>=`, either side) that no value of the field's `in [...]` domain satisfies is an error, as solving fails (LRM 7.2.1 d, e); under `if` or `->`, `soft` or in a `dynamic` constraint it is a warning. A constant assigned to such a field outside its domain, or given as its `default`, is an error too.
+- Formatter options (`src/format/options.ts`) shared by the editor settings, the command line and a `.pss-format.json` file, with validation of untrusted values, and a visual width measure (`src/format/width.ts`) that counts tab stops, wide characters and combining marks the way an editor shows them.
 
 ### Deprecated
 
