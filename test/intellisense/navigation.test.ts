@@ -107,3 +107,25 @@ test('doc templates: @brief, @tparam, @param and @return in the form the doc rea
   assert.deepEqual(s.engine.docTemplate(f, 5), { keyword: '', content: '' });
   assert.deepEqual(s.engine.docTemplate(f, 99), { keyword: '', content: '' });
 });
+
+test('type definition: the type of a field, a handle, a parameter and a call; a type is its own', async () => {
+  const lib = 'struct cfg_s { int k; }\ncomponent top_c { cfg_s c; action a_a { } function cfg_s get(cfg_s p); }\n';
+  const typeDef = async (use: string) => {
+    const s = await setup({ 'lib.pss': lib, 'use.pss': use });
+    return shown(s, s.engine.typeDefinition(s.file, s.offset));
+  };
+  assert.deepEqual(await typeDef('extend component top_c { exec init_up { c‸.k = 1; } }\n'), ['lib.pss:1:cfg_s']);
+  assert.deepEqual(await typeDef('extend component top_c { action b_a { a_a h‸1; } }\n'), ['lib.pss:2:a_a']);
+  assert.deepEqual(await typeDef('extend component top_c { exec init_up { int x = ge‸t(c).k; } }\n'), ['lib.pss:1:cfg_s']);
+  assert.deepEqual(await typeDef('struct u_s { cfg‸_s v; }\n'), ['lib.pss:1:cfg_s']);
+  assert.deepEqual(await typeDef('struct u_s { int v‸; }\n'), []);
+});
+
+test('implementation: the extensions of a type and the types derived from it', async () => {
+  const s = await setup({
+    'lib.pss': 'struct base‸_s { }\n',
+    'ext.pss': 'extend struct base_s { int more; }\n',
+    'sub.pss': 'struct sub_s : base_s { }\nstruct other_s { }\n',
+  });
+  assert.deepEqual(shown(s, s.engine.implementation(s.file, s.offset)).sort(), ['ext.pss:1:base_s', 'sub.pss:1:sub_s']);
+});

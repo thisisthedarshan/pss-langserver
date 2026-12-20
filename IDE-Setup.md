@@ -103,6 +103,9 @@ Tested with Vim 9.1 and [vim-lsp](https://github.com/prabirshrestha/vim-lsp): di
      if &filetype !=# 'pss' | return | endif
      setlocal omnifunc=lsp#complete signcolumn=yes
      nmap <buffer> gd <plug>(lsp-definition)
+     nmap <buffer> gD <plug>(lsp-declaration)
+     nmap <buffer> gy <plug>(lsp-type-definition)
+     nmap <buffer> gi <plug>(lsp-implementation)
      nmap <buffer> gr <plug>(lsp-references)
      nmap <buffer> K <plug>(lsp-hover)
      nmap <buffer> [g <plug>(lsp-previous-diagnostic)
@@ -113,7 +116,7 @@ Tested with Vim 9.1 and [vim-lsp](https://github.com/prabirshrestha/vim-lsp): di
 
    To run a build of this repository instead of the npm package, use `'cmd': {server_info -> ['node', '/path/to/pss-langserver/dist/pss-langserver.js', '--stdio']}`.
 
-3. **Check it.** Open a `.pss` file and run `:LspStatus`: `pss` should be `running`. Then `K` shows a hover, `gd` jumps to a declaration, `<C-x><C-o>` completes, and `:PssFormat` formats the file.
+3. **Check it.** Open a `.pss` file and run `:LspStatus`: `pss` should be `running`. Then `K` shows a hover, `gd` jumps to a declaration, `gy` to the type of the name under the cursor, `gi` lists the extensions and derived types of a type, `gr` lists references, `<C-x><C-o>` completes, and `:PssFormat` formats the file.
 
 **Notes**
 

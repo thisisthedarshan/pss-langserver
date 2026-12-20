@@ -161,6 +161,8 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
         semanticTokensProvider: { legend, range: true, full: { delta: true } },
         definitionProvider: true,
         declarationProvider: true,
+        typeDefinitionProvider: true,
+        implementationProvider: true,
         documentFormattingProvider: true,
         referencesProvider: true,
         workspace: { workspaceFolders: { supported: true } },
@@ -279,6 +281,14 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
   connection.onDefinition(definition);
   // PSS has no separate declarations, but for forward action declarations, which resolve to the action.
   connection.onDeclaration(definition);
+  connection.onTypeDefinition(async (p): Promise<Location[]> => {
+    const where = await at(p.textDocument.uri, p.position);
+    return where ? locations(workspace.engine.typeDefinition(where.file, where.offset)) : [];
+  });
+  connection.onImplementation(async (p): Promise<Location[]> => {
+    const where = await at(p.textDocument.uri, p.position);
+    return where ? locations(workspace.engine.implementation(where.file, where.offset)) : [];
+  });
   connection.onReferences(async (p): Promise<Location[]> => {
     const where = await at(p.textDocument.uri, p.position);
     return where ? locations(workspace.engine.references(where.file, where.offset, p.context.includeDeclaration)) : [];

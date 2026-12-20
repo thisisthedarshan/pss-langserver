@@ -35,7 +35,7 @@ import { inCommentOrLiteral, withCursor, type Cursor } from './cursor';
 import { hoverAt, symbolMarkdown } from './hover';
 import { docCommentAt, docCompletion } from './docCompletion';
 import { docTemplateAt, type DocTemplate } from './docTemplate';
-import { definitionAt, referencesAt } from './navigation';
+import { definitionAt, implementationAt, referencesAt, typeDefinitionAt } from './navigation';
 import type { Location } from '../index/queries';
 import type { BitLink, CompletionList, Hover, SemanticTokens, SemanticTokensDelta, SemanticTokensLegend, SignatureHelp } from './protocol';
 import { SemanticTokensCache } from './semanticTokens';
@@ -141,6 +141,16 @@ export class Engine {
   /** Where the name at `offset` is declared. */
   definition(file: FileId, offset: number): Location[] {
     return definitionAt(this, file, offset);
+  }
+
+  /** Where the type of the name at `offset` is declared. */
+  typeDefinition(file: FileId, offset: number): Location[] {
+    return typeDefinitionAt(this, file, offset);
+  }
+
+  /** The extensions and derived types of the type at `offset`. */
+  implementation(file: FileId, offset: number): Location[] {
+    return implementationAt(this, file, offset);
   }
 
   /** Every use of the name at `offset` in the project. */

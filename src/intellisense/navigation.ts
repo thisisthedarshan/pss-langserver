@@ -16,12 +16,14 @@
  */
 
 /*
- * Go to definition and find references: the symbol at a position (a
- * reference, a declaration's name, or a name in a doc comment), where it is
- * declared, and where it is used across the project.
+ * Go to definition, type definition and implementation, and find references:
+ * the symbol at a position (a reference, a declaration's name, or a name in a
+ * doc comment), where it and its type are declared, what extends or derives
+ * from a type, and where a symbol is used across the project.
  */
 
-import { isBuiltin, isPackage, type FileId, type Sym } from '../index/projectIndex';
+import { isBuiltin, isDecl, isPackage, type DeclSym, type FileId, type Sym } from '../index/projectIndex';
+import { TYPE_KINDS } from '../index/resolver';
 import { referencesTo, type Location } from '../index/queries';
 import { docHitAt, docRefsTo } from '../walker/docTable';
 import type { Engine } from './engine';
@@ -79,6 +81,49 @@ export function declarationsOf(e: Engine, sym: Sym): Location[] {
 export function definitionAt(e: Engine, file: FileId, offset: number): Location[] {
   const at = symbolAt(e, file, offset);
   return at ? dedupe(at.syms.flatMap((s) => declarationsOf(e, s))) : [];
+}
+
+/** The declarations of the type of the name at `offset`: of a field, handle, parameter or function (its return type); a type is its own. */
+export function typeDefinitionAt(e: Engine, file: FileId, offset: number): Location[] {
+  const at = symbolAt(e, file, offset);
+  if (!at) return [];
+  const types = at.syms.flatMap((s) => (isDecl(s) && TYPE_KINDS.has(e.resolver.decl(s).kind) ? [s] : e.resolver.typeOf(s, { called: true })));
+  return dedupe(types.flatMap((t) => declarationsOf(e, t)));
+}
+
+/**
+ * For a type at `offset`: its `extend` statements and the types derived from
+ * it, the places that add to it. For anything else: its declarations.
+ */
+export function implementationAt(e: Engine, file: FileId, offset: number): Location[] {
+  const at = symbolAt(e, file, offset);
+  if (!at) return [];
+  const out: Location[] = [];
+  for (const s of at.syms) {
+    if (!isDecl(s) || !TYPE_KINDS.has(e.resolver.decl(s).kind)) {
+      out.push(...declarationsOf(e, s));
+      continue;
+    }
+    for (const { file: f, ext } of e.resolver.extensionsOf(s)) {
+      const t = ext.target;
+      out.push(t.k === 'named' ? { file: f, start: t.start, end: t.end } : { file: f, start: ext.start, end: ext.end });
+    }
+    out.push(...derivedFrom(e, s).flatMap((d) => declarationsOf(e, d)));
+  }
+  return dedupe(out);
+}
+
+/** The types whose supertype is `type`. */
+function derivedFrom(e: Engine, type: DeclSym): DeclSym[] {
+  const out: DeclSym[] = [];
+  for (const f of e.index.allFiles()) {
+    f.summary.decls.forEach((d, row) => {
+      if (!d.super) return;
+      const sub = { file: f.id, row };
+      if (e.resolver.supertypes(sub).some((t) => t.file === type.file && t.row === type.row)) out.push(sub);
+    });
+  }
+  return out;
 }
 
 /** Every use of the name at `offset` across the project, its declaration first when asked for. */
