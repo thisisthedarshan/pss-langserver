@@ -64,3 +64,9 @@ test('strings are never split and wrapAt 0 changes nothing', async () => {
   const wide = '        result = compute_checksum(buffer_address_register, buffer_length_in_bytes, seed);';
   assert.deepEqual(inner((await fmt(body(wide))).text), [wide]);
 });
+
+test('with a parse error, wrapping makes one pass and the unreadable rows stay as written', async () => {
+  const src = 'struct s {\n   rand bi a;\n\n     covergroup {\n        coverpoint a {\n            ilgal_bins illegal_vals = [78];\n        }\n     } cs23;\n}\n';
+  const r = await fmt(src, { wrapAt: 69, tabspaces: 2 });
+  assert.ok(r.text.split('\n').includes('     } cs23;'), r.text);
+});

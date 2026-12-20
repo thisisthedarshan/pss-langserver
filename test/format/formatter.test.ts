@@ -130,6 +130,11 @@ test('keeps blank lines at the start and end of the file', async () => {
   assert.equal((await fmt('\n\ncomponent c {}\n\n\n')).text, '\n\ncomponent c {}\n\n\n');
 });
 
+test('the name after an inline covergroup stays on its closing brace line', async () => {
+  const src = lines('struct s {', '    rand bit[4] a;', '    covergroup {', '        coverpoint a;', '    } cs23;', '}');
+  assert.equal((await fmt(src)).text, src);
+});
+
 test('refuses when the result would parse to other tokens', async () => {
   const p = await getParser();
   let calls = 0;

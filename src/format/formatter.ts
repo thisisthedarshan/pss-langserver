@@ -147,7 +147,7 @@ function spacing(a: Tok, b: Tok, orig: string): string {
 
 
 /** Line breaks between two tokens (0: same line), Google style (spec goal 1). */
-function breaks(a: Tok, b: Tok, n: number, parenDepth: number, inList: boolean): number {
+function breaks(a: Tok, b: Tok, n: number, parenDepth: number, inList: boolean, sameStatement: () => boolean): number {
   if (a.type === 'comment' && a.text.startsWith('//')) return Math.max(n, 1);
   if (b.type === 'comment') return n;
   if (b.text === '{' && isBlockBrace(b)) return a.type === 'comment' ? Math.max(n, 1) : 0;
@@ -159,6 +159,8 @@ function breaks(a: Tok, b: Tok, n: number, parenDepth: number, inList: boolean):
   if (a.text === '}' && isBlockBrace(a)) {
     if (b.text === 'else' || b.text === ';' || b.text === ',' || b.text === ')') return 0;
     if (b.text === 'while') return n;
+    // The rest of the statement the block belongs to (`covergroup { ... } cg;`) stays with it.
+    if (sameStatement()) return n;
     return Math.max(n, 1);
   }
   if (a.text === ';' && parenDepth === 0 && !inList) return Math.max(n, 1);
@@ -199,11 +201,17 @@ export function layoutLines(text: string, toks: Tok[], verbatim: Set<number>, o:
     return v;
   };
   /** Index of the first token of the statement `t` is in. */
-  const statementStart = (t: Tok): number => {
-    let n = t.node;
-    while (n.parent && !isContainer(n.parent)) n = n.parent;
-    return byStart.get(n.startIndex) ?? toks.indexOf(t);
+  const statements = new Map<number, Node>();
+  const statementOf = (node: Node): Node => {
+    let n = statements.get(node.id);
+    if (!n) {
+      n = node;
+      while (n.parent && !isContainer(n.parent)) n = n.parent;
+      statements.set(node.id, n);
+    }
+    return n;
   };
+  const statementStart = (t: Tok): number => byStart.get(statementOf(t.node).startIndex) ?? toks.indexOf(t);
 
   const indentFor = (i: number): { width: number; anchor?: Line['anchor']; cont?: boolean } => {
     const b = toks[i];
@@ -250,7 +258,7 @@ export function layoutLines(text: string, toks: Tok[], verbatim: Set<number>, o:
       for (let j = 0; j < n; j++) blank();
     } else {
       const top = stack[stack.length - 1];
-      const k = breaks(a, b, n, parens(), top?.kind === 'brace' && !isBlockBrace(top.tok));
+      const k = breaks(a, b, n, parens(), top?.kind === 'brace' && !isBlockBrace(top.tok), () => !!a.node.parent && statementOf(a.node.parent).id === statementOf(b.node).id);
       if (k > 0) {
         for (let j = 1; j < k; j++) blank();
         newLine = true;
@@ -336,21 +344,38 @@ const sameTokens = (x: Tok[], y: Tok[]): string | undefined => {
   return undefined;
 };
 
-/** One formatting pass over `src` (LF line endings): its text, or undefined when it has no tokens. */
-function pass(src: string, parse: Parse, o: FormatOptions): { out: string; toks: Tok[] } | undefined {
+/** Output rows of the lines copied as written. */
+function keptRows(lines: Line[]): Set<number> {
+  const rows = new Set<number>();
+  let row = 0;
+  for (const l of lines) {
+    const span = l.parts.reduce((n, p) => n + (p.text.match(/\n/g) ?? []).length, 0);
+    if (l.verbatim) for (let r = row; r <= row + span; r++) rows.add(r);
+    row += span + 1;
+  }
+  return rows;
+}
+
+/**
+ * One formatting pass over `src` (LF line endings): its text and the rows of it copied as
+ * written, or undefined when it has no tokens. Rows in `keep` are copied as written too.
+ */
+function pass(src: string, parse: Parse, o: FormatOptions, keep = new Set<number>()): { out: string; toks: Tok[]; kept: Set<number> } | undefined {
   const tree = parse(src);
   try {
     const toks = tokens(tree.rootNode);
     if (!toks.length) return undefined;
     const verbatim = errorRows(tree.rootNode);
+    for (const r of keep) verbatim.add(r);
     const lines = layoutLines(src, toks, verbatim, o);
     alignLines(lines, o);
     resolveAnchors(lines, o.tabspaces);
-    let out = renderLines(wrapLines(lines, o));
+    const final = wrapLines(lines, o);
+    let out = renderLines(final);
     const tail = src.slice(toks[toks.length - 1].end);
     if (verbatim.has(toks[toks.length - 1].endRow)) out += tail;
     else out += '\n'.repeat((tail.match(/\n/g) ?? []).length);
-    return { out, toks };
+    return { out, toks, kept: keptRows(final) };
   } finally {
     tree.delete();
   }
@@ -365,12 +390,13 @@ export function formatText(text: string, parse: Parse, o: FormatOptions): Format
   const src = crlf ? text.replace(/\r\n/g, '\n') : text;
   const first = pass(src, parse, o);
   if (!first) return unchanged();
-  let out = first.out;
+  let { out, kept } = first;
   // Lines the wrapper broke are laid out again as if the user had broken them, until nothing moves.
+  // The rows copied as written stay copied: the parser may place its errors elsewhere in the new text.
   for (let k = 0; o.wrapAt > 0 && k < 4; k++) {
-    const next = pass(out, parse, o)!.out;
-    if (next === out) break;
-    out = next;
+    const next = pass(out, parse, o, kept)!;
+    if (next.out === out) break;
+    ({ out, kept } = next);
   }
   const again = parse(out);
   try {
