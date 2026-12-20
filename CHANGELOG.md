@@ -66,6 +66,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The audit over the LRM examples now also expects the semantic errors the LRM marks in Examples 50 and 297, and one in Example 349, where a misplaced brace leaves `exec body` in the component.
 - `npm run test:intellisense`: tests of each completion context, signature help, hover and semantic tokens, a run that requests all three at every fifth offset of the walker's golden files and the corpus without a throw or a change to the index, and a timing bound on a 3,000-line file (about 50 ms per completion).
 
+- The language server now runs on the new walker and index (`src/server/`). On initialize it indexes every `.pss` file of the workspace folders; a file opened outside them brings its directory in as a partial project, where missing names are hints. Open documents use incremental sync, are parsed again on each change and summarized at once (after 150 ms for files over 50 KB); closing a document makes its disk text count again, and watched `.pss` files changed on disk are indexed again.
+- Diagnostics: syntax errors, name checks, type checks, semantic checks and doc-comment problems are published for open documents, and sent again when a change in another file affects them.
+- `npm run test:server`: the server tested over LSP on in-memory streams, as an editor talks to it.
 ### Deprecated
 
 - The ANTLR grammar (`src/grammar/antlr/`), its generated parser (`src/grammar/pss*.ts`, `src/grammar/doxygen*.ts`) and the parser built on it (`src/parser/`). They are replaced by the Tree-sitter grammar and the walkers, and kept as a reference until the language server has moved over.

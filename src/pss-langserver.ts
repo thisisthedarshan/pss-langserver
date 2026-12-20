@@ -64,7 +64,7 @@ import debounce from 'lodash.debounce';
 import { keywords } from './definitions/keywords';
 import { createCommentsFromNode } from './providers/objectCommentsProvider';
 import { getSmartAutocompletions } from './providers/autoCompletionEngine';
-import { url } from 'inspector';
+import { startServer } from './server/server';
 const fs = require('fs-extra')
 
 /* To make the process act like an actual executable */
@@ -77,9 +77,6 @@ if (args.includes('--version') || args.includes('-v')) {
 
 /* Support all connection types - ipc, stdio, tcp */
 const connection = createConnection(ProposedFeatures.all);
-
-/* Documents manager */
-const documents = new TextDocuments(TextDocument);
 
 /* Boolean to track the first scan of files. */
 var isFirst = true; /* To check if an ast has already been built or not */
@@ -99,72 +96,39 @@ let hasConfigurationCapability = false;
 let hasWorkspaceFolderCapability = true;
 let hasDiagnosticRelatedInformationCapability = false;
 
-/* Setup initialization */
-connection.onInitialize((params: InitializeParams) => {
-  const capabilities = params.capabilities;
-  const workspaceFolders = params.workspaceFolders || [];
-  const pssFiles: string[] = [];
-
-  /* Does the client support the `workspace/configuration` request? */
-  /* If not, we fall back using global settings. */
-  hasConfigurationCapability = !!(
-    capabilities.workspace && !!capabilities.workspace.configuration
-  );
-  hasWorkspaceFolderCapability = !!(
-    capabilities.workspace && !!capabilities.workspace.workspaceFolders
-  );
-  hasDiagnosticRelatedInformationCapability = !!(
-    capabilities.textDocument &&
-    capabilities.textDocument.publishDiagnostics &&
-    capabilities.textDocument.publishDiagnostics.relatedInformation
-  );
-
-  const result: InitializeResult = {
-    capabilities: {
-      /* Antlr just generates AST (not CST) so incremental sync isn't a good idea */
-      textDocumentSync: TextDocumentSyncKind.Full,
-      /* Tell the client that this server supports code completion. */
-      completionProvider: {
-        resolveProvider: true,
-        triggerCharacters: ['.', ':', '(', ','],
+/* The new server: documents, the workspace index and diagnostics. Older features are still served below. */
+const { documents } = startServer(connection, {
+  extraCapabilities: {
+    completionProvider: {
+      resolveProvider: true,
+      triggerCharacters: ['.', ':', '(', ','],
+    },
+    documentFormattingProvider: true,
+    signatureHelpProvider: {
+      triggerCharacters: ['(', ',']
+    },
+    semanticTokensProvider: {
+      legend: semanticTokensLegend,
+      range: false,
+      full: {
+        delta: false
       },
-      /* Our language has inter-file dependencies */
-      /* For now, we will not support diagnostics */
-      diagnosticProvider: undefined,
-      /*{
-        interFileDependencies: true,
-        workspaceDiagnostics: false
-      },*/
-      /* Our LSP Supports workspace by default - necessary */
-      workspace: {
-        workspaceFolders: {
-          supported: true
-        }
-      },
-      documentFormattingProvider: true,
-      signatureHelpProvider: {
-        triggerCharacters: ['(', ',']
-      },
-      semanticTokensProvider: {
-        legend: semanticTokensLegend,
-        range: false,
-        full: {
-          delta: false
-        },
-      },
-      definitionProvider: true,
-      declarationProvider: true,
-      referencesProvider: true,
-      hoverProvider: true,
-      /* End Capabilities */
-    }
-  };
-
-  return result;
+    },
+    definitionProvider: true,
+    declarationProvider: true,
+    referencesProvider: true,
+    hoverProvider: true,
+  },
+  onInitialize: (params: InitializeParams) => {
+    const capabilities = params.capabilities;
+    hasConfigurationCapability = !!(capabilities.workspace && !!capabilities.workspace.configuration);
+    hasWorkspaceFolderCapability = !!(capabilities.workspace && !!capabilities.workspace.workspaceFolders);
+  },
+  onInitialized: () => onInitialized(),
 });
 
 /* Completed initialization */
-connection.onInitialized(() => {
+function onInitialized(): void {
   if (hasConfigurationCapability) {
     // Register for all configuration changes.
     connection.client.register(DidChangeConfigurationNotification.type, undefined);
@@ -183,7 +147,7 @@ connection.onInitialized(() => {
 
   /* Ask the client to get new sematic tokens */
   connection.languages.semanticTokens.refresh();
-});
+}
 
 /* Default settings - in case config not supported */
 const defaultSettings: PSS_Config = { tabspaces: 4, fileAuthor: "", formatPatterns: ["=", "//"], autoFormatHeader: false, wrapAt: 0 };
@@ -517,9 +481,6 @@ connection.onRequest(RequestDoxygenGeneration, async (params: DoxygenGenerationR
 
   return response;
 });
-
-/* Prepare to listen */
-documents.listen(connection);
 
 /* Start listening */
 connection.listen();

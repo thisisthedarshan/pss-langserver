@@ -58,6 +58,7 @@
     "grammar:wasm": "cd src/grammar/treesitter && tree-sitter generate && tree-sitter build --wasm -o tree-sitter-pss.wasm",
     "test:walker": "tsc -p tsconfig.test.json && node --test .test-out/test/walker/",
     "test:index": "tsc -p tsconfig.test.json && node --test .test-out/test/index/",
+    "test:server": "tsc -p tsconfig.test.json && node --test .test-out/test/server/",
     "test:intellisense": "tsc -p tsconfig.test.json && node --test .test-out/test/intellisense/",
     "test:walker:update": "tsc -p tsconfig.test.json && PSS_GOLDEN_UPDATE=1 node --test .test-out/test/walker/golden.test.js"
   }
