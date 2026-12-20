@@ -144,6 +144,24 @@ function describe(d: Decl): string {
   return `${KIND_WORD[d.kind] ?? d.kind} '${d.name}'`;
 }
 
+/** Types whose `@param` names their fields (they have no parameter list). */
+const FIELD_OWNERS = new Set<Decl['kind']>(['component', 'action', 'struct', 'buffer', 'stream', 'state', 'resource', 'monitor']);
+/** The members a type's `@param` may name. */
+const FIELD_KINDS = new Set<Decl['kind']>(['field', 'constField', 'componentField', 'flowRef', 'resourceRef', 'pool', 'actionHandle']);
+
+/** The fields declared in a type's own body. */
+function fieldsOf(s: FileSummary, owner: Decl): number[] {
+  if (owner.body < 0) return [];
+  const out: number[] = [];
+  s.decls.forEach((d, r) => { if (d.scope === owner.body && FIELD_KINDS.has(d.kind) && d.name) out.push(r); });
+  return out;
+}
+
+/** Whether `@param` on this declaration names fields rather than parameters. */
+function namesFields(owner: Decl | undefined): boolean {
+  return !!owner && FIELD_OWNERS.has(owner.kind) && !owner.params?.length;
+}
+
 /** Links `@param`/`@tparam` names to declarations and checks them. */
 function link(t: DocTable, s: FileSummary, e: DocEntry): void {
   const owner = e.decls.length ? s.decls[e.decls[0]!]! : undefined;
@@ -153,6 +171,8 @@ function link(t: DocTable, s: FileSummary, e: DocEntry): void {
       const row = rows?.find((r) => s.decls[r]!.name === p.name) ?? -1;
       out.push(row);
       if (!owner) continue;
+      // A field may come from a base type declared elsewhere: not checked here.
+      if (row < 0 && what === 'field' && owner.super) continue;
       if (row < 0) {
         const names = (rows ?? []).map((r) => s.decls[r]!.name).filter(Boolean);
         t.problems.push({
@@ -176,7 +196,8 @@ function link(t: DocTable, s: FileSummary, e: DocEntry): void {
       }
     }
   };
-  check(e.doc.params, owner?.params, e.paramDecls, '@param', 'parameter');
+  if (namesFields(owner)) check(e.doc.params, fieldsOf(s, owner!), e.paramDecls, '@param', 'field');
+  else check(e.doc.params, owner?.params, e.paramDecls, '@param', 'parameter');
   check(e.doc.tparams, owner?.tparams, e.tparamDecls, '@tparam', 'template parameter');
 }
 
@@ -275,9 +296,12 @@ function checkOwnHints(t: DocTable, s: FileSummary, e: DocEntry): void {
 export function hintsOf(t: DocTable, s: FileSummary, row: number): DocHints | undefined {
   const d = s.decls[row];
   if (!d || !HINTED_KINDS.has(d.kind)) return undefined;
-  const p = PARAM_KINDS.has(d.kind) ? paramDocOf(t, s, row) : undefined;
+  const p = paramDocOf(t, s, row);
   const fromParam = p?.param && (p.param.default || p.param.range || p.param.min || p.param.max) ? p.param : undefined;
-  const h = fromParam ?? docEntryOf(t, row)?.doc.hints;
+  const own = docEntryOf(t, row)?.doc.hints;
+  const ownSet = own && (own.default || own.range || own.min || own.max) ? own : undefined;
+  // A parameter's @param comes first; a field's own comment comes before its type's @param.
+  const h = PARAM_KINDS.has(d.kind) ? fromParam ?? own : ownSet ?? fromParam;
   return h && (h.default || h.range || h.min || h.max) ? { ...(h.default ? { default: h.default } : {}), ...(h.range ? { range: h.range } : {}), ...(h.min ? { min: h.min } : {}), ...(h.max ? { max: h.max } : {}) } : undefined;
 }
 
@@ -296,7 +320,8 @@ export function paramOwner(s: FileSummary, row: number): number {
   const owner = s.scopes[d.scope]?.decl ?? -1;
   if (owner < 0) return -1;
   const o = s.decls[owner]!;
-  return o.params?.includes(row) || o.tparams?.includes(row) ? owner : -1;
+  if (o.params?.includes(row) || o.tparams?.includes(row)) return owner;
+  return FIELD_KINDS.has(d.kind) && d.scope === o.body && namesFields(o) ? owner : -1;
 }
 
 export interface ParamDoc {
@@ -310,10 +335,10 @@ export interface ParamDoc {
 
 const PARAM_KINDS = new Set<Decl['kind']>(['parameter', 'templateParam', 'covergroupPort', 'symbolParam']);
 
-/** What is documented about a parameter or template parameter (undefined for other declarations). */
+/** What is documented about a parameter, template parameter, or field named by its type's `@param` (undefined for other declarations). */
 export function paramDocOf(t: DocTable, s: FileSummary, row: number): ParamDoc | undefined {
   const d = s.decls[row];
-  if (!d || !PARAM_KINDS.has(d.kind)) return undefined;
+  if (!d || !(PARAM_KINDS.has(d.kind) || FIELD_KINDS.has(d.kind))) return undefined;
   const own = docEntryOf(t, row);
   const owner = paramOwner(s, row);
   const entry = owner >= 0 ? docEntryOf(t, owner) : undefined;

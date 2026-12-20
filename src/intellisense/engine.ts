@@ -96,7 +96,7 @@ export class Engine {
   /** The one-line description of a declaration, from its doc comment. */
   brief(s: DeclSym): string | undefined {
     const t = this.docTable(s.file);
-    return t ? completionDetail(t, s.row) : undefined;
+    return t ? completionDetail(t, s.row, this.index.file(s.file)?.summary) : undefined;
   }
 
   /** Completion at an offset of a file whose current text the index holds. */

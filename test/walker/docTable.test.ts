@@ -26,8 +26,8 @@ import * as assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decl, getParser, summarizeText } from './helpers';
 import { corpusInputs, labInputs, lrmInputs, type Input } from './inputs';
-import { buildDocTable, docEntryOf, docHitAt, docRefsTo, hintNumber, paramDocOf, paramOwner, type DocTable } from '../../src/walker/docTable';
-import { completionDetail, declMarkdown, paramMarkdown, signatureDocs } from '../../src/walker/docRender';
+import { buildDocTable, docEntryOf, docHitAt, docRefsTo, hintNumber, hintsOf, paramDocOf, paramOwner, type DocTable } from '../../src/walker/docTable';
+import { completionDetail, declMarkdown, memberMarkdown, paramMarkdown, signatureDocs } from '../../src/walker/docRender';
 import { summarize } from '../../src/walker/pssWalker';
 import type { FileSummary } from '../../src/walker/summary';
 
@@ -337,3 +337,37 @@ function void f(int a, int b ///< own @range 0..1
   // Hover shows a field's hints.
   assert.match(declMarkdown(t, row(s, 'ok'))!, /Default: `3` · Range: `0\.\.15`/);
 });
+
+test('@param on a type names its fields: linked, documented, hinted; unknown only when the type has no base', async () => {
+  const src = `/**
+ * A block of memory.
+ * @param words how many words @range 1..256
+ * @param seed fill pattern
+ * @param ghost not here
+ */
+buffer mem_b {
+  rand bit[16] words;
+  bit[8] seed; ///< own text first
+}
+/**
+ * Derived.
+ * @param base_field from the base type
+ */
+buffer big_b : mem_b { rand bit[8] extra; }
+`;
+  const { s, t } = await table(src);
+  const words = row(s, 'words');
+  const seed = row(s, 'seed');
+  assert.equal(paramOwner(s, words), row(s, 'mem_b'));
+  assert.deepEqual(docEntryOf(t, row(s, 'mem_b'))!.paramDecls, [words, seed, -1]);
+  assert.equal(paramDocOf(t, s, words)!.param!.description, 'how many words');
+  assert.deepEqual(hintNumber(hintsOfRange(t, s, words)), 256n);
+  assert.equal(memberMarkdown(t, s, seed), 'own text first\n\nfill pattern');
+  assert.equal(completionDetail(t, words, s), 'how many words');
+  const problems = t.problems.filter((p) => p.code === 'doc-param-unknown').map((p) => p.message);
+  assert.deepEqual(problems, ["'ghost' is not a field of buffer 'mem_b'. Its fields are: words, seed."]);
+});
+
+function hintsOfRange(t: DocTable, s: FileSummary, r: number): string {
+  return hintsOf(t, s, r)!.range!.hi!;
+}

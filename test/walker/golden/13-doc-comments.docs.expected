@@ -28,3 +28,11 @@ entry 6 [29:8-29:24] doc -> enumItem A@29:5
 entry 7 [30:5-30:21] doc -> enumItem B@31:5
   brief "Second item."
   hover | Second item.
+parameter hovers
+  componentField lanes@10:7 | The lane count.
+    | 
+    | Second line of the same comment.
+  componentField plain@13:7 | A plain comment is attached too.
+  componentField trailing@19:7 | Trailing doc for one field.
+  componentField t1@20:7 | Trailing doc shared by both.
+  componentField t2@20:11 | Trailing doc shared by both.

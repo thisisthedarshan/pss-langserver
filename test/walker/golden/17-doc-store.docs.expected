@@ -134,6 +134,7 @@ parameter hovers
   templateParam N@51:30 | the depth
     | 
     | Default: `4`
+  field addr@52:18 | start address
   covergroupPort v@59:24 | the sampled value
 problems
   17:59-17:60 warning doc-hint: @default 4 does not match the declared default of 'burst', 8.

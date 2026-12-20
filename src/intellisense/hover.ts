@@ -27,7 +27,7 @@
 import { isBuiltin, isDecl, isPackage, type DeclSym, type FileId, type Sym } from '../index/projectIndex';
 import { TYPE_KINDS } from '../index/resolver';
 import { builtinMethod, deref, typeName, type Ty } from '../index/types';
-import { declMarkdown, paramMarkdown } from '../walker/docRender';
+import { memberMarkdown, paramMarkdown } from '../walker/docRender';
 import { Mod, RefFlag, type Decl } from '../walker/summary';
 import type { Engine } from './engine';
 import { symbolAt } from './navigation';
@@ -121,7 +121,7 @@ export function symbolMarkdown(e: Engine, sym: Sym): string {
     }
     const t = e.docTable(sym.file);
     const s = e.index.file(sym.file)!.summary;
-    const doc = t ? (d.kind === 'parameter' || d.kind === 'templateParam' ? paramMarkdown(t, s, sym.row) : declMarkdown(t, sym.row)) : undefined;
+    const doc = t ? (d.kind === 'parameter' || d.kind === 'templateParam' ? paramMarkdown(t, s, sym.row) : memberMarkdown(t, s, sym.row)) : undefined;
     if (doc) parts.push(doc);
   }
   return parts.filter(Boolean).join('\n\n');

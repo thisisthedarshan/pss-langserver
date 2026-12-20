@@ -79,6 +79,18 @@ export function declMarkdown(t: DocTable, row: number): string | undefined {
   return e ? docMarkdown(e.doc) || undefined : undefined;
 }
 
+/** A declaration's doc as Markdown: its own comment, then (for a field) what its type's `@param` says about it. */
+export function memberMarkdown(t: DocTable, s: FileSummary, row: number): string | undefined {
+  const own = declMarkdown(t, row);
+  const p = paramDocOf(t, s, row)?.param;
+  if (!p) return own;
+  const out = own ? [own] : [];
+  if (p.description) out.push(p.description);
+  const hints = hintsLine(p);
+  if (hints) out.push(hints);
+  return out.join('\n\n') || undefined;
+}
+
 /** What is documented about a parameter, as Markdown (its `@param` and its own comment). */
 export function paramMarkdown(t: DocTable, s: FileSummary, row: number): string | undefined {
   const pd = paramDocOf(t, s, row);
@@ -116,8 +128,9 @@ export function signatureDocs(t: DocTable, s: FileSummary, row: number): Signatu
   };
 }
 
-/** One line for a completion item: the brief, or the first sentence. */
-export function completionDetail(t: DocTable, row: number): string | undefined {
+/** One line for a completion item: the brief, or the first sentence (for a field without its own, its type's `@param`). */
+export function completionDetail(t: DocTable, row: number, s?: FileSummary): string | undefined {
   const e = docEntryOf(t, row);
-  return e ? summaryLine(e.doc) || undefined : undefined;
+  const own = e ? summaryLine(e.doc) || undefined : undefined;
+  return own ?? (s ? paramDocOf(t, s, row)?.param?.description || undefined : undefined);
 }
