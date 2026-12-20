@@ -84,7 +84,21 @@ export interface Hover {
   contents: MarkupContent;
   /** Offsets of the word the hover is about. */
   range: { start: number; end: number };
+  /** The contents hold command links the server made (and no text from the files). */
+  links?: true;
 }
+
+/** One bit of a number literal flipped: the text to put in place of `old` at the offsets. */
+export interface BitEdit {
+  start: number;
+  end: number;
+  old: string;
+  text: string;
+  bit: number;
+}
+
+/** The link target (a `command:` URI) that applies a bit edit. */
+export type BitLink = (edit: BitEdit) => string;
 
 export interface SemanticTokensLegend {
   tokenTypes: string[];

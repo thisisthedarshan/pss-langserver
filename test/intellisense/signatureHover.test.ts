@@ -23,6 +23,8 @@
 import * as assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CURSOR, setup } from './harness';
+import { rewriteLiteral } from '../../src/intellisense/hoverExtras';
+import type { BitEdit } from '../../src/intellisense/protocol';
 
 const MODEL = `
 /**
@@ -143,8 +145,61 @@ test('hover: a number in decimal, hex and binary, in the smallest of 8, 16, 32, 
   // past 32 bits: 64, then 80, 96, ...; binary in rows of 16
   const wide = (await num('0xDEAD_BEEF_CA|FE'))!;
   assert.match(wide, /^### 64-bit representation[\s\S]*`0x0000_DEAD_BEEF_CAFE`/);
-  assert.match(wide, /```\n\[63:48\]  0000_0000_0000_0000\n\[47:32\]  1101_1110_1010_1101\n\[31:16\]  1011_1110_1110_1111\n\[15: 0\]  1100_1010_1111_1110\n```/);
-  assert.match((await num('0x1_0000_0000_0000_000|0'))!, /^### 80-bit representation[\s\S]*\[79:64\]  0000_0000_0000_0001/);
+  assert.match(wide, /\| `\[63:48\]` \| `0000_0000_0000_0000` \|\n\| `\[47:32\]` \| `1101_1110_1010_1101` \|\n\| `\[31:16\]` \| `1011_1110_1110_1111` \|\n\| `\[15: 0\]` \| `1100_1010_1111_1110` \|/);
+  assert.match((await num('0x1_0000_0000_0000_000|0'))!, /^### 80-bit representation[\s\S]*\[79:64\]` \| `0000_0000_0000_0001/);
   assert.match((await num('-21474836|49'))!, /^### 64-bit representation[\s\S]*`0xFFFF_FFFF_7FFF_FFFF`/);
   assert.match((await num('0|17'))!, /Decimal\*\* \| `15`/); // a leading 0 is octal
+});
+
+test('rewriteLiteral: a new value in the literal\'s own base, case, digit count and grouping', () => {
+  assert.equal(rewriteLiteral('16', 0n), '0');
+  assert.equal(rewriteLiteral('1_000', 1001n), '1_001');
+  assert.equal(rewriteLiteral('0x1F', 0x3fn), '0x3F');
+  assert.equal(rewriteLiteral('0xff', 0xfen), '0xfe');
+  assert.equal(rewriteLiteral('0x00_FF', 0x1ffn), '0x01_FF');
+  assert.equal(rewriteLiteral('0b0101', 7n), '0b0111');
+  assert.equal(rewriteLiteral('017', 14n), '016');
+  assert.equal(rewriteLiteral("12'h123", 0x923n), "12'h923");
+  assert.equal(rewriteLiteral("8'sh80", 0n), "8'sh00");
+  assert.equal(rewriteLiteral("'d10", 11n), "'d11");
+  assert.equal(rewriteLiteral("16'b1010_1010", 0xabn), "16'b1010_1011");
+  assert.equal(rewriteLiteral('x', 1n), undefined);
+  assert.equal(rewriteLiteral('5', -1n), undefined);
+});
+
+test('hover: with a link maker, each bit that can change links to the literal with that bit flipped', async () => {
+  const links = async (lit: string) => {
+    const s = await setup(at(`int v = ${lit.replace('|', CURSOR)};`));
+    const edits: BitEdit[] = [];
+    const h = s.engine.hover(s.file, s.offset, (e) => (edits.push(e), `command:flip?${e.bit}`))!;
+    const text = s.texts.get('test.pss')!;
+    return { md: h.contents.value, links: h.links, edits, bit: (b: number) => edits.find((e) => e.bit === b), text };
+  };
+  const n = await links('1|6');
+  assert.equal(n.links, true);
+  assert.match(n.md, /\| \*\*Binary\*\* \| \[0\]\(command:flip\?7 "Bit 7: make it 1"\)\[0\]\(command:flip\?6 [^)]*\)\[0\]\(command:flip\?5 [^)]*\)\[1\]\(command:flip\?4 "Bit 4: make it 0"\) \[0\]/);
+  assert.match(n.md, /\*Click a bit to flip it\.\*$/);
+  assert.equal(n.edits.length, 8);
+  const at16 = n.text.indexOf('int v = 16') + 8;
+  assert.deepEqual(n.bit(4), { start: at16, end: at16 + 2, old: '16', text: '0', bit: 4 });
+  assert.equal(n.bit(0)!.text, '17');
+  // the literal keeps its style
+  assert.equal((await links('0xf|f')).bit(7)!.text, '0x7f');
+  // a sized literal: only its own bits
+  const sized = await links("12'h12|3");
+  assert.equal(sized.edits.length, 12);
+  assert.equal(sized.bit(11)!.text, "12'h923");
+  assert.equal(sized.bit(12), undefined);
+  // a negative number: the new bits are read back as a signed number, minus and all
+  const neg = await links('-|5');
+  assert.deepEqual([neg.bit(0)!.old, neg.bit(0)!.text, neg.bit(7)!.text], ['-5', '-6', '123']);
+  assert.equal(neg.bit(0)!.start, neg.text.indexOf('int v = -5') + 8);
+  // a literal too wide for its size is not edited bit by bit
+  const bad = await links("4'hF|F");
+  assert.equal(bad.links, undefined);
+  assert.doesNotMatch(bad.md, /command:/);
+  // 64 bits: links in each row of the table
+  const wide = await links('0xDEAD_BEEF_CA|FE');
+  assert.equal(wide.edits.length, 64);
+  assert.equal(wide.bit(63)!.text, '0x8000_DEAD_BEEF_CAFE');
 });

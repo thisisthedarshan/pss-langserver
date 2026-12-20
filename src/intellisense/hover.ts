@@ -32,7 +32,7 @@ import { Mod, RefFlag, type Decl } from '../walker/summary';
 import type { Engine } from './engine';
 import { symbolAt } from './navigation';
 import { keywordHover, numberHover } from './hoverExtras';
-import type { Hover } from './protocol';
+import type { BitLink, Hover } from './protocol';
 import { paramsText } from './signature';
 
 const BUILTIN_DOC: Record<string, string> = {
@@ -55,8 +55,8 @@ const KIND_WORD: Partial<Record<Decl['kind'], string>> = {
   covergroup: 'covergroup', package: 'package', constraint: 'constraint', symbol: 'symbol', importClass: 'import class',
 };
 
-export function hoverAt(e: Engine, file: FileId, offset: number): Hover | undefined {
-  return symbolHover(e, file, offset) ?? literalHover(e, file, offset);
+export function hoverAt(e: Engine, file: FileId, offset: number, link?: BitLink): Hover | undefined {
+  return symbolHover(e, file, offset) ?? literalHover(e, file, offset, link);
 }
 
 function symbolHover(e: Engine, file: FileId, offset: number): Hover | undefined {
@@ -82,14 +82,14 @@ function symbolHover(e: Engine, file: FileId, offset: number): Hover | undefined
 }
 
 /** A keyword or number under the cursor (in code, not in a comment or string). */
-function literalHover(e: Engine, file: FileId, offset: number): Hover | undefined {
+function literalHover(e: Engine, file: FileId, offset: number, link?: BitLink): Hover | undefined {
   const tree = e.typer.treeOf(file);
   if (!tree) return undefined;
   for (const at of [offset, offset - 1]) {
     if (at < 0) continue;
     const leaf = tree.rootNode.descendantForIndex(at, at);
     if (!leaf || leaf.type === 'comment' || leaf.startIndex > offset || leaf.endIndex < offset) continue;
-    const h = numberHover(leaf) ?? keywordHover(leaf);
+    const h = numberHover(leaf, link) ?? keywordHover(leaf);
     if (h) return h;
   }
   return undefined;

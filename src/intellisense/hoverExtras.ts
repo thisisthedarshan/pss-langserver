@@ -22,7 +22,7 @@
  */
 
 import type { Node } from '../walker/parser';
-import type { Hover } from './protocol';
+import type { BitLink, Hover } from './protocol';
 import { KEYWORDS } from './keywordDocs';
 
 /** Hover for a keyword under the cursor. */
@@ -44,8 +44,12 @@ interface Literal {
   width: number;
   sized: boolean;
   signed: boolean;
+  /** From the minus, when there is one, to the end of the number. */
   start: number;
   end: number;
+  /** The number as written, and the minus (with any space after it) before it. */
+  text: string;
+  minus: string;
 }
 
 /** The literal a number node stands for, with a unary minus before it. */
@@ -74,16 +78,77 @@ export function literalAt(leaf: Node): Literal | undefined {
     }
   }
   let start = n.startIndex;
+  let minus = '';
   // `-5`: the minus belongs to a unary expression around the literal.
   const p = n.parent;
   const negative = p?.type === 'unary_expression' && p.childForFieldName('operator')?.type === '-' && p.childForFieldName('argument')?.id === n.id;
   if (negative) {
     value = -value;
     start = p!.startIndex;
+    minus = p!.text.slice(0, n.startIndex - start);
   }
   if (!sized) width = bitLength(value);
-  return { value, width, sized, signed, start, end: n.endIndex };
+  return { value, width, sized, signed, start, end: n.endIndex, text: n.text, minus };
 }
+
+/**
+ * A number literal written again with another (non-negative) value, in its
+ * own style: the same base and prefix (`0x`, `0b`, octal `0`, `8'sh`), the
+ * same hex case, at least as many digits, and underscores every as many
+ * digits as its last group. Undefined for text that is not a literal.
+ */
+export function rewriteLiteral(text: string, value: bigint): string | undefined {
+  if (value < 0n) return undefined;
+  let m = /^([0-9_]*\s*'[sS]?)([bBoOdDhH])(\s*)([0-9a-fA-F_]+)$/.exec(text);
+  let prefix: string;
+  let digits: string;
+  let radix: number;
+  if (m) {
+    prefix = m[1]! + m[2]! + m[3]!;
+    digits = m[4]!;
+    radix = { b: 2, o: 8, d: 10, h: 16 }[m[2]!.toLowerCase() as 'b' | 'o' | 'd' | 'h'];
+  } else if ((m = /^(0[xX])([0-9a-fA-F_]+)$/.exec(text)) || (m = /^(0[bB])([01_]+)$/.exec(text)) || (m = /^(0)([0-7_]+)$/.exec(text))) {
+    prefix = m[1]!;
+    digits = m[2]!;
+    radix = /[xX]/.test(prefix) ? 16 : /[bB]/.test(prefix) ? 2 : 8;
+  } else if (/^[0-9][0-9_]*$/.test(text)) {
+    prefix = '';
+    digits = text;
+    radix = 10;
+  } else {
+    return undefined;
+  }
+  const plain = digits.replace(/_/g, '');
+  let d = value.toString(radix);
+  if (radix === 16 && !/[a-f]/.test(plain)) d = d.toUpperCase();
+  if (radix !== 10) d = d.padStart(plain.length, '0');
+  const us = digits.lastIndexOf('_');
+  if (us >= 0 && us < digits.length - 1) d = group(d, digits.length - us - 1);
+  return prefix + d;
+}
+
+/** The literal with one bit of what the hover shows flipped, or undefined where a bit cannot be edited. */
+function flipped(lit: Literal, bits: bigint, size: number, width: number, bit: number): { start: number; end: number; old: string; text: string } | undefined {
+  const numStart = lit.end - lit.text.length;
+  if (lit.sized) {
+    // only the literal's own bits; a sized literal with a minus before it is left alone
+    if (lit.minus || bit >= size) return undefined;
+    const text = rewriteLiteral(lit.text, (bits & ((1n << BigInt(size)) - 1n)) ^ (1n << BigInt(bit)));
+    return text === undefined ? undefined : { start: numStart, end: lit.end, old: lit.text, text };
+  }
+  if (!lit.minus) {
+    const text = rewriteLiteral(lit.text, lit.value ^ (1n << BigInt(bit)));
+    return text === undefined ? undefined : { start: numStart, end: lit.end, old: lit.text, text };
+  }
+  // `-5` shows two's complement: read the new bits back as a signed number
+  const next = bits ^ (1n << BigInt(bit));
+  const v = next >> BigInt(width - 1) ? next - (1n << BigInt(width)) : next;
+  const text = rewriteLiteral(lit.text, v < 0n ? -v : v);
+  return text === undefined ? undefined : { start: lit.start, end: lit.end, old: lit.minus + lit.text, text: (v < 0n ? lit.minus : '') + text };
+}
+
+/** The widest representation whose bits get links: past it the hover would carry too many. */
+const MAX_LINKED_WIDTH = 128;
 
 /** Bits needed: unsigned for a positive value, two's complement for a negative one. */
 function bitLength(v: bigint): number {
@@ -107,8 +172,9 @@ export function representationWidth(bits: number): number {
  * Hover for a number literal: decimal, hex and binary in the smallest of 8,
  * 16, 32 or 64 bits (then 80, 96, ...) that holds it. A negative value is
  * shown in two's complement; a sized literal keeps only the bits of its size.
+ * With `link`, each bit that can be edited is a link that flips it.
  */
-export function numberHover(leaf: Node): Hover | undefined {
+export function numberHover(leaf: Node, link?: BitLink): Hover | undefined {
   const lit = literalAt(leaf);
   if (!lit) return undefined;
   const size = lit.width; // the literal's own width, or what its value needs
@@ -121,6 +187,8 @@ export function numberHover(leaf: Node): Hover | undefined {
   const mask = (1n << BigInt(width)) - 1n;
   const bits = negative ? (own - (1n << BigInt(size))) & mask : own;
   const signedValue = own >> BigInt(size - 1) ? own - (1n << BigInt(size)) : own;
+  // a literal that does not fit its size is not edited bit by bit
+  const linked = link && !truncated && width <= MAX_LINKED_WIDTH ? link : undefined;
   const lines: string[] = [`### ${width}-bit representation`];
   const notes: string[] = [];
   if (lit.sized) notes.push(`${size}-bit ${lit.signed ? 'signed ' : ''}literal`);
@@ -131,17 +199,35 @@ export function numberHover(leaf: Node): Hover | undefined {
   lines.push(`| **Decimal** | \`${(truncated ? (lit.value < 0n ? signedValue : own) : lit.value).toString(10)}\` |`);
   lines.push(`| **Hex** | \`0x${group(bits.toString(16).toUpperCase().padStart(width / 4, '0'), 4)}\` |`);
   const bin = bits.toString(2).padStart(width, '0');
+  let links = 0;
+  // the bits from index `from` (the leftmost is the top bit) for 16 or fewer, nibbles apart
+  const row = (from: number, to: number): string => {
+    if (!linked) return '`' + group(bin.slice(from, to), 4) + '`';
+    let out = '';
+    for (let i = from; i < to; i++) {
+      if (i > from && (to - i) % 4 === 0) out += ' ';
+      const bit = width - 1 - i;
+      const edit = flipped(lit, bits, size, width, bit);
+      if (!edit) {
+        out += bin[i];
+        continue;
+      }
+      links++;
+      out += `[${bin[i]}](${linked({ ...edit, bit })} "Bit ${bit}: make it ${bin[i] === '1' ? 0 : 1}")`;
+    }
+    return out;
+  };
   if (width <= 32) {
-    lines.push(`| **Binary** | \`${group(bin, 4)}\` |`);
+    lines.push(`| **Binary** | ${row(0, width)} |`);
   } else {
-    lines.push('', '**Binary**, 16 bits a row:', '```');
+    lines.push('', '**Binary**, 16 bits a row:', '', '| | |', '|---|---|');
+    const w = String(width - 1).length;
     for (let i = 0; i < bin.length; i += 16) {
       const hi = width - 1 - i;
-      const w = String(width - 1).length;
-      lines.push(`[${String(hi).padStart(w)}:${String(hi - 15).padStart(w)}]  ${group(bin.slice(i, i + 16), 4)}`);
+      lines.push(`| \`[${String(hi).padStart(w)}:${String(hi - 15).padStart(w)}]\` | ${row(i, i + 16)} |`);
     }
-    lines.push('```');
   }
+  if (links) lines.push('', '*Click a bit to flip it.*');
   if (truncated) lines.push('', `⚠ ${lit.value} does not fit in ${size} bits; only its low ${size} bits are kept.`);
-  return { contents: { kind: 'markdown', value: lines.join('\n') }, range: { start: lit.start, end: lit.end } };
+  return { contents: { kind: 'markdown', value: lines.join('\n') }, range: { start: lit.start, end: lit.end }, ...(links ? { links: true as const } : {}) };
 }

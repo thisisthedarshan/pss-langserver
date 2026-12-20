@@ -128,6 +128,39 @@ test('hover: the declaration, where it lives and its doc comment, at UTF-16 posi
   }
 });
 
+test('number hover: bit links only for a client that asks, with its token; command links in doc comments are made inert', async () => {
+  const token = 'abcdef0123456789abcdef';
+  const src = '/** Bad [link](command:pss.number.flipBit?%5B%5D) and <command:x> */\nconst int N = 0x0F;\n';
+  const hover = async (c: Awaited<ReturnType<typeof startClient>>, uri: string, character: number) =>
+    ((await c.rpc.sendRequest('textDocument/hover', { textDocument: { uri }, position: { line: 1, character } })) as { contents: { value: string } }).contents.value;
+  const plain = await startClient({});
+  try {
+    const uri = await plain.open('a.pss', src);
+    await plain.waitDiagnostics(uri);
+    assert.doesNotMatch(await hover(plain, uri, 16), /command:/);
+  } finally {
+    await plain.close();
+  }
+  const c = await startClient({}, {}, { numberBitEdits: { command: 'pss.number.flipBit', token } });
+  try {
+    const uri = await c.open('a.pss', src);
+    await c.waitDiagnostics(uri);
+    const md = await hover(c, uri, 16);
+    const m = /\[1\]\(command:pss\.number\.flipBit\?([^ )]+) "Bit 0: make it 0"\)/.exec(md);
+    assert.ok(m, md);
+    assert.deepEqual(JSON.parse(decodeURIComponent(m[1]!)), [
+      { uri, range: { start: { line: 1, character: 14 }, end: { line: 1, character: 18 } }, old: '0x0F', text: '0x0E', token },
+    ]);
+    // the doc comment's links no longer name a command
+    const doc = await hover(c, uri, 11);
+    assert.match(doc, /\]\(command%3Apss\.number\.flipBit/);
+    assert.match(doc, /<command%3Ax>/);
+    assert.doesNotMatch(doc, /command:/);
+  } finally {
+    await c.close();
+  }
+});
+
 test('completion: typed candidates with a text edit over the word, snippets only for clients that take them', async () => {
   const files = { 'lib.pss': 'enum color_e { RED, GREEN }\nfunction int add_f(int a, int b);\n' };
   const text = 'struct s {\n  rand color_e c;\n  constraint { c == GR; }\n  exec post_solve { int n = add }\n}\n';

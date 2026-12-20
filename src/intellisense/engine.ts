@@ -37,7 +37,7 @@ import { docCommentAt, docCompletion } from './docCompletion';
 import { docTemplateAt, type DocTemplate } from './docTemplate';
 import { definitionAt, referencesAt } from './navigation';
 import type { Location } from '../index/queries';
-import type { CompletionList, Hover, SemanticTokens, SemanticTokensDelta, SemanticTokensLegend, SignatureHelp } from './protocol';
+import type { BitLink, CompletionList, Hover, SemanticTokens, SemanticTokensDelta, SemanticTokensLegend, SignatureHelp } from './protocol';
 import { SemanticTokensCache } from './semanticTokens';
 import { signatureAt } from './signature';
 
@@ -127,8 +127,8 @@ export class Engine {
   }
 
   /** Hover at an offset: the declaration, its type and value, and its documentation. */
-  hover(file: FileId, offset: number): Hover | undefined {
-    return hoverAt(this, file, offset);
+  hover(file: FileId, offset: number, link?: BitLink): Hover | undefined {
+    return hoverAt(this, file, offset, link);
   }
 
   /** A Doxygen comment to fill in for the declaration on `line` (zero-based). */

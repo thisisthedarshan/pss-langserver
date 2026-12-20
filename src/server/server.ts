@@ -40,10 +40,13 @@ import {
   type InitializeParams,
   type InitializeResult,
   type ServerCapabilities,
+  type MarkupContent,
+  type Range,
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { fileURLToPath } from 'url';
 import { Workspace, type Position } from './workspace';
+import type { BitLink } from '../intellisense/protocol';
 import { semanticTokensLegend } from '../intellisense/semanticTokens';
 import type { FileId } from '../index/projectIndex';
 
@@ -104,6 +107,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
   let snippets = false;
   let tokenRefresh = false;
   let refreshTokens = false;
+  let bitEdits: BitEditOption | undefined;
   connection.onInitialize((params: InitializeParams): InitializeResult => {
     const folders = (params.workspaceFolders ?? []).map((f) => fileURLToPath(f.uri));
     if (!folders.length && params.rootUri) folders.push(fileURLToPath(params.rootUri));
@@ -111,6 +115,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     snippets = params.capabilities.textDocument?.completion?.completionItem?.snippetSupport ?? false;
     tokenRefresh = params.capabilities.workspace?.semanticTokens?.refreshSupport ?? false;
     workspace.standardTokenTypes = useStandardTokenTypes(params);
+    bitEdits = bitEditOption(params);
     opts.onInitialize?.(params);
     const legend = semanticTokensLegend(workspace.standardTokenTypes);
     workspace.start(folders).catch((e: Error) => connection.console.error(`indexing failed: ${e.stack}`));
@@ -154,8 +159,14 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
 
   connection.onHover(async (p): Promise<Hover | null> => {
     const where = await at(p.textDocument.uri, p.position);
-    const h = where && workspace.engine.hover(where.file, where.offset);
-    return h ? { contents: h.contents, range: workspace.rangeOf(where.file, h.range.start, h.range.end) } : null;
+    if (!where) return null;
+    const file = where.file;
+    const link = bitEdits && bitLink(bitEdits, p.textDocument.uri, (start, end) => workspace.rangeOf(file, start, end));
+    const h = workspace.engine.hover(file, where.offset, link);
+    if (!h) return null;
+    // only the server's own links stay live: any in text from the files (a doc comment) are made inert
+    const contents = h.links ? h.contents : { ...h.contents, value: inertCommandLinks(h.contents.value) };
+    return { contents, range: workspace.rangeOf(file, h.range.start, h.range.end) };
   });
 
   connection.onCompletion(async (p): Promise<CompletionList> => {
@@ -172,7 +183,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
           label: i.label,
           kind: i.kind,
           ...(i.detail !== undefined ? { detail: i.detail } : {}),
-          ...(i.documentation ? { documentation: i.documentation } : {}),
+          ...(i.documentation ? { documentation: { ...i.documentation, value: inertCommandLinks(i.documentation.value) } } : {}),
           sortText: i.sortText,
           ...(i.filterText !== undefined ? { filterText: i.filterText } : {}),
           ...(i.data ? { data: i.data } : {}),
@@ -188,13 +199,17 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     const data = item.data as { file?: unknown; row?: unknown } | undefined;
     if (typeof data?.file !== 'number' || typeof data.row !== 'number') return item;
     const doc = workspace.engine.completionDoc({ file: data.file, row: data.row });
-    return doc ? { ...item, documentation: { kind: 'markdown', value: doc } } : item;
+    return doc ? { ...item, documentation: { kind: 'markdown', value: inertCommandLinks(doc) } } : item;
   });
 
   connection.onSignatureHelp(async (p): Promise<SignatureHelp | null> => {
     const where = await at(p.textDocument.uri, p.position);
     // Offsets in a signature are within its label, so they pass through as they are.
-    return (where && workspace.engine.signatureHelp(where.file, where.offset)) ?? null;
+    const help = where && workspace.engine.signatureHelp(where.file, where.offset);
+    if (!help) return null;
+    const inert = <T extends { documentation?: string | MarkupContent }>(x: T): T =>
+      typeof x.documentation === 'object' ? { ...x, documentation: { ...x.documentation, value: inertCommandLinks(x.documentation.value) } } : x;
+    return { ...help, signatures: help.signatures.map((sig) => ({ ...inert(sig), parameters: sig.parameters?.map(inert) })) };
   });
 
   const tokensOf = async (uri: string): Promise<FileId | undefined> => {
@@ -257,6 +272,43 @@ export function useStandardTokenTypes(params: InitializeParams): boolean {
   if (opts?.semanticTokenTypes === 'standard') return true;
   const known = params.capabilities.textDocument?.semanticTokens?.tokenTypes;
   return known !== undefined && !known.includes('component');
+}
+
+/**
+ * The initialization option `numberBitEdits: { command, token }`: the client
+ * runs `command` to flip a bit of a number literal, and the number hover
+ * puts a link to it on each bit. The token, which only the client and the
+ * server know, goes with every link, so a link written anywhere else (in a
+ * doc comment, say) is refused by the command.
+ */
+export interface BitEditOption {
+  command: string;
+  token: string;
+}
+
+export function bitEditOption(params: InitializeParams): BitEditOption | undefined {
+  const o = (params.initializationOptions as { numberBitEdits?: { command?: unknown; token?: unknown } } | undefined)?.numberBitEdits;
+  if (typeof o?.command !== 'string' || typeof o.token !== 'string') return undefined;
+  if (!/^[A-Za-z][\w.]*$/.test(o.command) || o.token.length < 16) return undefined;
+  return { command: o.command, token: o.token };
+}
+
+/** The `command:` link for a bit edit: its one argument has the document, the range, the old and the new text, and the token. */
+export function bitLink(o: BitEditOption, uri: string, rangeOf: (start: number, end: number) => Range): BitLink {
+  return (e) => {
+    const arg = { uri, range: rangeOf(e.start, e.end), old: e.old, text: e.text, token: o.token };
+    // parentheses and quotes would end the Markdown link early
+    const q = encodeURIComponent(JSON.stringify([arg])).replace(/[()'!*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+    return `command:${o.command}?${q}`;
+  };
+}
+
+/**
+ * Markdown with its `command:` links made inert: a link in a doc comment
+ * must not run a command when the editor trusts the server's own links.
+ */
+export function inertCommandLinks(md: string): string {
+  return md.replace(/(\]\(\s*<?|\]:\s*<?|<|href\s*=\s*["']?)(\s*)command:/gi, '$1$2command%3A');
 }
 
 /** A snippet as plain text, for clients without snippet support: placeholders keep their default text. */

@@ -88,6 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hover on a keyword: what the construct does and the LRM clause that defines it.
 - Hover on a number: its value in decimal, hex and binary at the literal's width (a sized literal's own width; otherwise 32 bits, or 64 when the value needs more). A negative number (the minus with its literal) is shown in two's complement; a `'s` literal also shows its signed reading; a value too wide for its size is warned about; past 32 bits the binary is shown 16 bits a row.
 - Every enum item of the core library has a description (message verbosity levels, file options, allocation modes, register access, endianness, target language).
+- Number hover: each bit can be a link that flips it. A client opts in with the initialization option `numberBitEdits: { command, token }`; each link runs that command with the document, the literal's range, its old and new text and the token. The new text keeps the literal's style (base, prefix, hex case, digit count, underscores, size and `'s`); a negative number's bits are read back as a signed number, a sized literal's bits past its size and a literal too wide for its size have no links, nor do representations past 128 bits.
 
 ### Deprecated
 
@@ -102,6 +103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@param` in the doc comment of a type (component, action, struct, buffer, stream, state, resource, monitor) names one of its fields: hover and completion show that text for the field, and `@range`/`@default`/`@min`/`@max` on it apply to the field (its own comment comes first). It is reported only when the type has no such field and no base type (a base may declare it elsewhere); the message lists the fields.
 - Number hover: shown as the 8-, 16-, 32- or 64-bit representation that holds the value (then 80, 96, ... in steps of 16), under a heading; a sized literal notes its own width and keeps only its bits.
 - Keyword hover is laid out like a declaration's: the syntax as PSS, what kind of keyword it is, what it does, an example for statements and common declarations, and the LRM clause.
+- Number hover: past 32 bits the binary rows are a table (bit range, then 16 bits) instead of a code block, so the bits can carry links.
 
 ### Fixed
 
@@ -110,6 +112,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Watched-file changes reach the index: the entry file registered a second handler for them that replaced the server's.
 - A call (`copy(...)`) resolves to a function when the name also names an action.
 - Completion no longer offers solve functions (such as `format`, `file_read`) inside target execs (body, run_start, run_end), nor target functions inside solve execs, the same rule the function-platform check applies (LRM 20.2.1.3).
+- `command:` links written in doc comments are made inert in hovers, completion documentation and signature help, so a client that trusts the server's own command links never runs one from a file.
 
 ## [0.4.2] - 2025-05-14
 
