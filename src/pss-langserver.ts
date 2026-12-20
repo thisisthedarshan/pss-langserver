@@ -58,7 +58,6 @@ import { buildMarkdownComment, fullRange, getNodeFromNameArray, scanDirectory, u
 import { buildAutocompletions, buildAutocompletionBuiltinsBlock } from './providers/autoCompletionProvider';
 import { createSemanticTokensFor, generateSemanticTokensAdvanced } from './providers/semanticTokenProvider';
 import { getGoToDefinitionAdvanced, getReferencesAdvanced } from './providers/gotoProvider';
-import { buildHoverItems, createBuiltinHoverCache, getHoverFor } from './providers/hoverProvider';
 import { FunctionNode, PSSLangObjects } from './definitions/dataStructures';
 import debounce from 'lodash.debounce';
 import { keywords } from './definitions/keywords';
@@ -85,10 +84,8 @@ var isFirst = true; /* To check if an ast has already been built or not */
 var fileWiseAST: { [fileURI: string]: PSSLangObjects[] } = {}; /* Maybe use it later? */
 var pssAST: PSSLangObjects[] = [];
 var autoCompletions: CompletionItem[] = [];
-var hoverCache: Record<string, Hover>[] = [];
 
 /* Caches for built-in objects - like keywords and functions */
-var hoverCacheBuiltin: Record<string, Hover>[] = [];
 var builtInCompletions: CompletionItem[]; /* Holds all autocompletion items */
 var semanticTokenCache: SemanticTokens | undefined = undefined;
 
@@ -117,7 +114,6 @@ const { documents } = startServer(connection, {
     definitionProvider: true,
     declarationProvider: true,
     referencesProvider: true,
-    hoverProvider: true,
   },
   onInitialize: (params: InitializeParams) => {
     const capabilities = params.capabilities;
@@ -140,7 +136,6 @@ function onInitialized(): void {
   }
 
   /* Build Caches for hover and auto-completions to speed-up the delivery */
-  hoverCacheBuiltin = createBuiltinHoverCache();
   builtInCompletions = buildAutocompletionBuiltinsBlock();
 
   notify(connection, "PSS Language Server Started :D");
@@ -238,7 +233,6 @@ const callbackForWorker = (results: { result: PSSLangObjects[]; uri: string; }):
       pssAST = [...pssAST, ...ast];
     });
     autoCompletions = buildAutocompletions(pssAST);
-    hoverCache = buildHoverItems(pssAST);
     semanticTokenCache = generateSemanticTokensAdvanced(pssAST);
   }
 }
@@ -402,16 +396,6 @@ connection.onDocumentFormatting((params, tokens) => {
     return [TextEdit.replace(fullRange(sourceDocument), formattedText)];
   });
 });
-
-/* Provide hover features */
-connection.onHover(async (params: HoverParams): Promise<Hover | null> => {
-  const document = documents.get(params.textDocument.uri);
-  if (!document) {
-    return null;
-  }
-  return getHoverFor([...hoverCacheBuiltin, ...hoverCache], document.getText(), document.offsetAt(params.position));
-}
-);
 
 /* Provide go-to definitions functionality */
 connection.onDefinition((params: DefinitionParams): Definition | null => {

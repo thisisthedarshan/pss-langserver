@@ -69,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The language server now runs on the new walker and index (`src/server/`). On initialize it indexes every `.pss` file of the workspace folders; a file opened outside them brings its directory in as a partial project, where missing names are hints. Open documents use incremental sync, are parsed again on each change and summarized at once (after 150 ms for files over 50 KB); closing a document makes its disk text count again, and watched `.pss` files changed on disk are indexed again.
 - Diagnostics: syntax errors, name checks, type checks, semantic checks and doc-comment problems are published for open documents, and sent again when a change in another file affects them.
 - `npm run test:server`: the server tested over LSP on in-memory streams, as an editor talks to it.
+- Hover comes from the new engine: the declaration with its modifiers, where it lives and its rendered doc comment, for names in every file of the workspace. The ANTLR hover provider (`src/providers/hoverProvider.ts`) is removed.
 ### Deprecated
 
 - The ANTLR grammar (`src/grammar/antlr/`), its generated parser (`src/grammar/pss*.ts`, `src/grammar/doxygen*.ts`) and the parser built on it (`src/parser/`). They are replaced by the Tree-sitter grammar and the walkers, and kept as a reference until the language server has moved over.

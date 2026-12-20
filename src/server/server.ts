@@ -29,13 +29,15 @@ import {
   TextDocumentSyncKind,
   type Connection,
   type Diagnostic,
+  type Hover,
   type InitializeParams,
   type InitializeResult,
   type ServerCapabilities,
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { fileURLToPath } from 'url';
-import { Workspace } from './workspace';
+import { Workspace, type Position } from './workspace';
+import type { FileId } from '../index/projectIndex';
 
 export interface ServerOptions {
   /** Grammar file, for tests. */
@@ -96,6 +98,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
       capabilities: {
         ...opts.extraCapabilities,
         textDocumentSync: TextDocumentSyncKind.Incremental,
+        hoverProvider: true,
         workspace: { workspaceFolders: { supported: true } },
       },
     };
@@ -115,6 +118,19 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     void connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
   });
   connection.onDidChangeWatchedFiles((p) => workspace.filesChanged(p.changes.map((c) => ({ uri: c.uri, deleted: c.type === FileChangeType.Deleted }))));
+
+  /** The file and offset of a position in an open document, once the index is ready. */
+  const at = async (uri: string, pos: Position): Promise<{ file: FileId; offset: number } | undefined> => {
+    await workspace.ready;
+    const file = workspace.fileOf(uri);
+    return file === undefined ? undefined : { file, offset: workspace.offsetAt(file, pos) };
+  };
+
+  connection.onHover(async (p): Promise<Hover | null> => {
+    const where = await at(p.textDocument.uri, p.position);
+    const h = where && workspace.engine.hover(where.file, where.offset);
+    return h ? { contents: h.contents, range: workspace.rangeOf(where.file, h.range.start, h.range.end) } : null;
+  });
 
   documents.listen(connection);
   return { documents, workspace };

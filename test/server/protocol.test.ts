@@ -108,3 +108,19 @@ test('a file outside the workspace: its directory is the project, and missing na
     fs.rmSync(other, { recursive: true, force: true });
   }
 });
+
+test('hover: the declaration, where it lives and its doc comment, at UTF-16 positions', async () => {
+  const c = await startClient({ 'lib.pss': '/** The burst size. @range 1..16 */\nconst int BURST = 4;\n' });
+  try {
+    const uri = await c.open('use.pss', 'struct s {\n  string t = "é😀"; int v = BURST;\n}\n');
+    await c.waitDiagnostics(uri);
+    // "😀" is two UTF-16 units: BURST starts at character 28 (27 code points in).
+    const h = (await c.rpc.sendRequest('textDocument/hover', { textDocument: { uri }, position: { line: 1, character: 31 } })) as { contents: { value: string }; range: unknown };
+    assert.match(h.contents.value, /const int BURST = 4/);
+    assert.match(h.contents.value, /The burst size\./);
+    assert.deepEqual(h.range, { start: { line: 1, character: 28 }, end: { line: 1, character: 33 } });
+    assert.equal(await c.rpc.sendRequest('textDocument/hover', { textDocument: { uri }, position: { line: 0, character: 3 } }), null);
+  } finally {
+    c.close();
+  }
+});
