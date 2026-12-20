@@ -36,7 +36,7 @@ test('diagnostics: syntax, names, types and semantic checks, with their causes',
     assert.deepEqual(got, ['2:misplaced', '5:const-write', '5:unknown-member']);
     assert.match(d.find((x) => x.code === 'misplaced')!.message, /LRM 9\.1\.4\.1 a/);
   } finally {
-    c.close();
+    await c.close();
   }
 });
 
@@ -54,7 +54,7 @@ test('diagnostics follow edits of the document and of the files it depends on', 
     await c.waitDiagnostics(uri, (x) => x.length === 0);
     void lib;
   } finally {
-    c.close();
+    await c.close();
   }
 });
 
@@ -64,7 +64,7 @@ test('files of the workspace folder are indexed without being opened', async () 
     const uri = await c.open('top.pss', 'struct s { int v; exec post_solve { v = deep_p::depth_f(); } }\n');
     assert.deepEqual(await c.waitDiagnostics(uri), []);
   } finally {
-    c.close();
+    await c.close();
   }
 });
 
@@ -85,7 +85,7 @@ test('watched files: a closed file changed on disk is indexed again; closing a d
     await c.rpc.sendNotification('textDocument/didClose', { textDocument: { uri: c.uri('lib.pss') } });
     await c.waitDiagnostics(uri, (x) => x.length === 1);
   } finally {
-    c.close();
+    await c.close();
   }
 });
 
@@ -104,7 +104,7 @@ test('a file outside the workspace: its directory is the project, and missing na
     assert.equal(d[0]!.severity, 4); // a hint: the type may be declared where the server cannot see
     assert.match(d[0]!.message, /elsewhere_s/);
   } finally {
-    c.close();
+    await c.close();
     fs.rmSync(other, { recursive: true, force: true });
   }
 });
@@ -121,7 +121,7 @@ test('hover: the declaration, where it lives and its doc comment, at UTF-16 posi
     assert.deepEqual(h.range, { start: { line: 1, character: 28 }, end: { line: 1, character: 33 } });
     assert.equal(await c.rpc.sendRequest('textDocument/hover', { textDocument: { uri }, position: { line: 0, character: 3 } }), null);
   } finally {
-    c.close();
+    await c.close();
   }
 });
 
@@ -148,7 +148,7 @@ test('completion: typed candidates with a text edit over the word, snippets only
         assert.equal(add.textEdit.newText, 'add_f(a, b)');
       }
     } finally {
-      c.close();
+      await c.close();
     }
   }
 });
@@ -173,6 +173,49 @@ test('signature help: the function from another file, the active parameter and i
     assert.match(sig.parameters[1]!.documentation!.value, /the second/);
     assert.equal(await c.rpc.sendRequest('textDocument/signatureHelp', { textDocument: { uri }, position: { line: 0, character: 12 } }), null);
   } finally {
-    c.close();
+    await c.close();
+  }
+});
+
+test('semantic tokens: PSS types by default, standard types for clients that list only those; full, delta and range', async () => {
+  const text = 'component pss_top {\n  action a_a { }\n}\n';
+  type Init = { capabilities: { semanticTokensProvider: { legend: { tokenTypes: string[] } } } };
+  {
+    const c = await startClient({});
+    try {
+      const uri = await c.open('t.pss', text);
+      await c.waitDiagnostics(uri);
+      const full = (await c.rpc.sendRequest('textDocument/semanticTokens/full', { textDocument: { uri } })) as { resultId: string; data: number[] };
+      // pss_top is a component (type 1 in the PSS legend), a_a an action (2).
+      assert.deepEqual(full.data, [0, 10, 7, 1, 1, 1, 9, 3, 2, 1]);
+      c.change('t.pss', text.replace('a_a', 'a_b'), 2);
+      const delta = (await c.rpc.sendRequest('textDocument/semanticTokens/full/delta', { textDocument: { uri }, previousResultId: full.resultId })) as { edits: unknown[] };
+      assert.deepEqual(delta.edits, []); // same kinds at the same places
+      const range = (await c.rpc.sendRequest('textDocument/semanticTokens/range', { textDocument: { uri }, range: { start: { line: 1, character: 0 }, end: { line: 2, character: 0 } } })) as { data: number[] };
+      assert.deepEqual(range.data, [1, 9, 3, 2, 1]);
+    } finally {
+      await c.close();
+    }
+  }
+  const standard = ['namespace', 'type', 'class', 'enum', 'struct', 'typeParameter', 'parameter', 'variable', 'property', 'enumMember', 'function', 'method', 'label', 'decorator', 'comment'];
+  for (const [caps, opts, expectStandard] of [[standard, undefined, true], [standard, { semanticTokenTypes: 'pss' }, false], [undefined, undefined, false]] as const) {
+    const { PassThrough } = await import('node:stream');
+    const { createConnection } = await import('vscode-languageserver/node');
+    const { createMessageConnection, StreamMessageReader, StreamMessageWriter } = await import('vscode-jsonrpc/node');
+    const { startServer } = await import('../../src/server/server');
+    const { findGrammarWasm } = await import('../../src/walker/parser');
+    const a = new PassThrough();
+    const b = new PassThrough();
+    const conn = createConnection(new StreamMessageReader(a), new StreamMessageWriter(b));
+    const server = startServer(conn, { wasmPath: findGrammarWasm()! });
+    conn.listen();
+    const rpc = createMessageConnection(new StreamMessageReader(b), new StreamMessageWriter(a));
+    rpc.listen();
+    const init = (await rpc.sendRequest('initialize', { processId: null, rootUri: null, capabilities: caps ? { textDocument: { semanticTokens: { tokenTypes: caps } } } : {}, initializationOptions: opts })) as Init;
+    const types = init.capabilities.semanticTokensProvider.legend.tokenTypes;
+    assert.equal(types.includes('component'), !expectStandard, JSON.stringify({ caps: !!caps, opts }));
+    await server.workspace.ready;
+    rpc.dispose();
+    conn.dispose();
   }
 });

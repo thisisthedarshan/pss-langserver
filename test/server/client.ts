@@ -42,7 +42,8 @@ export interface Client {
   waitDiagnostics(uri: string, ok?: (d: PublishDiagnosticsParams['diagnostics']) => boolean): Promise<PublishDiagnosticsParams['diagnostics']>;
   open(rel: string, text: string): Promise<string>;
   change(rel: string, text: string, version: number): void;
-  close(): void;
+  /** Waits for pending diagnostics, then stops the server and removes the folder. */
+  close(): Promise<void>;
 }
 
 /** Writes `files` to a fresh folder, starts the server on it and initializes. */
@@ -98,7 +99,8 @@ export async function startClient(files: Record<string, string>, capabilities: o
     change(rel, text, version) {
       void rpc.sendNotification('textDocument/didChange', { textDocument: { uri: uri(rel), version }, contentChanges: [{ text }] });
     },
-    close() {
+    async close() {
+      await new Promise((r) => setTimeout(r, 120));
       rpc.dispose();
       conn.dispose();
       fs.rmSync(root, { recursive: true, force: true });

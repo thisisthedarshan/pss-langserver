@@ -83,8 +83,11 @@ interface OpenDoc {
 }
 
 export interface WorkspaceOptions {
-  /** Called after a summary changed: the files whose diagnostics should be sent again. */
-  onUpdate?: (uris: string[]) => void;
+  /**
+   * Called after a summary changed: the files whose diagnostics should be sent
+   * again, and whether declarations other files can see changed.
+   */
+  onUpdate?: (uris: string[], interfaceChanged: boolean) => void;
   /** Grammar file, for tests. */
   wasmPath?: string;
 }
@@ -100,6 +103,8 @@ export class Workspace {
   private readonly roots: string[] = [];
   private readonly diskText = new Map<string, string>();
   private readyPromise: Promise<void> | undefined;
+  /** Semantic tokens in the standard LSP types only; set before start. */
+  standardTokenTypes = false;
 
   constructor(private readonly opts: WorkspaceOptions = {}) {}
 
@@ -116,7 +121,7 @@ export class Workspace {
   private async load(folders: string[]): Promise<void> {
     this.parser = await loadPssParser(this.opts.wasmPath);
     this.typer = new Typer(new Resolver(this.index));
-    this.engine = new Engine({ parser: this.parser, index: this.index, typer: this.typer, textOf: (f) => this.textOf(f) });
+    this.engine = new Engine({ parser: this.parser, index: this.index, typer: this.typer, textOf: (f) => this.textOf(f), standardTokenTypes: this.standardTokenTypes });
     addCoreLibrary(this.index, this.parser);
     for (const f of folders) this.roots.push(realPath(f));
     const files: string[] = [];
@@ -169,7 +174,7 @@ export class Workspace {
       this.partialPaths.add(p);
       this.update(doc);
       await this.indexFiles(files, true);
-      this.opts.onUpdate?.(this.openUris());
+      this.opts.onUpdate?.(this.openUris(), true);
       return;
     }
     this.update(doc);
@@ -199,7 +204,7 @@ export class Workspace {
     if (fs.existsSync(doc.path)) this.indexDisk(doc.path);
     else this.index.removeFile(doc.path);
     this.engine.closeFile(id ?? -1);
-    this.opts.onUpdate?.(this.openUris());
+    this.opts.onUpdate?.(this.openUris(), true);
   }
 
   /** Files changed on disk (watched files): closed ones are summarized again, deleted ones removed. */
@@ -212,7 +217,7 @@ export class Workspace {
       else this.indexDisk(p);
       any = true;
     }
-    if (any) this.opts.onUpdate?.(this.openUris());
+    if (any) this.opts.onUpdate?.(this.openUris(), true);
   }
 
   private update(doc: OpenDoc): void {
@@ -229,7 +234,8 @@ export class Workspace {
     doc.indexed = doc.text;
     this.typer.setTree(id, tree);
     // A changed interface can change what every open file resolves to.
-    this.opts.onUpdate?.(this.index.generation !== before ? this.openUris() : [doc.uri]);
+    const changed = this.index.generation !== before;
+    this.opts.onUpdate?.(changed ? this.openUris() : [doc.uri], changed);
   }
 
   /** The file of an open document, its summary brought up to date first; undefined for unknown documents. */

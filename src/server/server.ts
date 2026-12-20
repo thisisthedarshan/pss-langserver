@@ -31,6 +31,8 @@ import {
   type Diagnostic,
   type Hover,
   type SignatureHelp,
+  type SemanticTokens,
+  type SemanticTokensDelta,
   type CompletionItem,
   type CompletionList,
   InsertTextFormat,
@@ -41,6 +43,7 @@ import {
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { fileURLToPath } from 'url';
 import { Workspace, type Position } from './workspace';
+import { semanticTokensLegend } from '../intellisense/semanticTokens';
 import type { FileId } from '../index/projectIndex';
 
 export interface ServerOptions {
@@ -71,14 +74,18 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
   let flush: NodeJS.Timeout | undefined;
   const workspace = new Workspace({
     ...(opts.wasmPath ? { wasmPath: opts.wasmPath } : {}),
-    onUpdate: (uris) => {
+    onUpdate: (uris, interfaceChanged) => {
       for (const u of uris) pending.add(u);
+      refreshTokens ||= interfaceChanged;
       flush ??= setTimeout(publish, 50);
     },
   });
 
   const publish = (): void => {
     flush = undefined;
+    // Names in open files may now resolve to other kinds: ask for their tokens again.
+    if (refreshTokens && tokenRefresh) void connection.languages.semanticTokens.refresh();
+    refreshTokens = false;
     for (const uri of pending) {
       if (!documents.get(uri)) continue;
       try {
@@ -93,12 +100,17 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
 
   let watchDynamic = false;
   let snippets = false;
+  let tokenRefresh = false;
+  let refreshTokens = false;
   connection.onInitialize((params: InitializeParams): InitializeResult => {
     const folders = (params.workspaceFolders ?? []).map((f) => fileURLToPath(f.uri));
     if (!folders.length && params.rootUri) folders.push(fileURLToPath(params.rootUri));
     watchDynamic = !!params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration;
     snippets = params.capabilities.textDocument?.completion?.completionItem?.snippetSupport ?? false;
+    tokenRefresh = params.capabilities.workspace?.semanticTokens?.refreshSupport ?? false;
+    workspace.standardTokenTypes = useStandardTokenTypes(params);
     opts.onInitialize?.(params);
+    const legend = semanticTokensLegend(workspace.standardTokenTypes);
     workspace.start(folders).catch((e: Error) => connection.console.error(`indexing failed: ${e.stack}`));
     return {
       capabilities: {
@@ -107,6 +119,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
         hoverProvider: true,
         completionProvider: { triggerCharacters: ['.', ':', '(', ',', ' '] },
         signatureHelpProvider: { triggerCharacters: ['(', ','], retriggerCharacters: [')'] },
+        semanticTokensProvider: { legend, range: true, full: { delta: true } },
         workspace: { workspaceFolders: { supported: true } },
       },
     };
@@ -170,8 +183,41 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     return (where && workspace.engine.signatureHelp(where.file, where.offset)) ?? null;
   });
 
+  const tokensOf = async (uri: string): Promise<FileId | undefined> => {
+    await workspace.ready;
+    return workspace.fileOf(uri);
+  };
+  connection.languages.semanticTokens.on(async (p): Promise<SemanticTokens> => {
+    const file = await tokensOf(p.textDocument.uri);
+    return file === undefined ? { data: [] } : workspace.engine.semanticTokens(file);
+  });
+  connection.languages.semanticTokens.onDelta(async (p): Promise<SemanticTokens | SemanticTokensDelta> => {
+    const file = await tokensOf(p.textDocument.uri);
+    return file === undefined ? { data: [] } : workspace.engine.semanticTokensDelta(file, p.previousResultId);
+  });
+  connection.languages.semanticTokens.onRange(async (p): Promise<SemanticTokens> => {
+    const file = await tokensOf(p.textDocument.uri);
+    if (file === undefined) return { data: [] };
+    return workspace.engine.semanticTokensRange(file, workspace.offsetAt(file, p.range.start), workspace.offsetAt(file, p.range.end));
+  });
+
   documents.listen(connection);
   return { documents, workspace };
+}
+
+/**
+ * Whether to send semantic tokens in the standard LSP types only: when the
+ * client lists the types it knows and the PSS ones (component, action, ...)
+ * are not among them, unless it asks for them with the initialization option
+ * `semanticTokenTypes: "pss"` (VS Code's client lists only the standard
+ * types, even when an extension contributes more).
+ */
+export function useStandardTokenTypes(params: InitializeParams): boolean {
+  const opts = params.initializationOptions as { semanticTokenTypes?: string } | undefined;
+  if (opts?.semanticTokenTypes === 'pss') return false;
+  if (opts?.semanticTokenTypes === 'standard') return true;
+  const known = params.capabilities.textDocument?.semanticTokens?.tokenTypes;
+  return known !== undefined && !known.includes('component');
 }
 
 /** A snippet as plain text, for clients without snippet support: placeholders keep their default text. */

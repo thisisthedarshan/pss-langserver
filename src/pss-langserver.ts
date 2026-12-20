@@ -55,7 +55,6 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { buildASTForFiles, notify, spawnProcessor } from './helpers';
 import { buildMarkdownComment, fullRange, getNodeFromNameArray, scanDirectory, updateAST, updateASTMeta, updateASTNew, updateASTNewMeta } from './parser/helpers';
-import { createSemanticTokensFor, generateSemanticTokensAdvanced } from './providers/semanticTokenProvider';
 import { getGoToDefinitionAdvanced, getReferencesAdvanced } from './providers/gotoProvider';
 import { FunctionNode, PSSLangObjects } from './definitions/dataStructures';
 import debounce from 'lodash.debounce';
@@ -83,7 +82,6 @@ var fileWiseAST: { [fileURI: string]: PSSLangObjects[] } = {}; /* Maybe use it l
 var pssAST: PSSLangObjects[] = [];
 
 /* Caches for built-in objects - like keywords and functions */
-var semanticTokenCache: SemanticTokens | undefined = undefined;
 
 let hasConfigurationCapability = false;
 let hasWorkspaceFolderCapability = true;
@@ -93,13 +91,6 @@ let hasDiagnosticRelatedInformationCapability = false;
 const { documents } = startServer(connection, {
   extraCapabilities: {
     documentFormattingProvider: true,
-    semanticTokensProvider: {
-      legend: semanticTokensLegend,
-      range: false,
-      full: {
-        delta: false
-      },
-    },
     definitionProvider: true,
     declarationProvider: true,
     referencesProvider: true,
@@ -128,8 +119,6 @@ function onInitialized(): void {
 
   notify(connection, "PSS Language Server Started :D");
 
-  /* Ask the client to get new sematic tokens */
-  connection.languages.semanticTokens.refresh();
 }
 
 /* Default settings - in case config not supported */
@@ -220,7 +209,6 @@ const callbackForWorker = (results: { result: PSSLangObjects[]; uri: string; }):
     Object.entries(fileWiseAST).forEach(([uri, ast]) => {
       pssAST = [...pssAST, ...ast];
     });
-    semanticTokenCache = generateSemanticTokensAdvanced(pssAST);
   }
 }
 
@@ -254,20 +242,6 @@ documents.onDidSave(save => {
 connection.onDidChangeWatchedFiles(_change => {
   connection.console.log('We received a file change event');
 });
-
-/* Provide semantic tokens to the client */
-connection.languages.semanticTokens.on((params: SemanticTokensParams): SemanticTokens => {
-  const uri = params.textDocument.uri;
-  const document = documents.get(uri);
-
-  if (!document) { return { data: [] }; }
-  let semanticTokens: SemanticTokens = createSemanticTokensFor(document.getText());
-  if (semanticTokenCache) {
-    semanticTokens.data = [...semanticTokens.data, ...semanticTokenCache.data];
-  }
-  return semanticTokens;
-});
-
 
 /* Provide formatting */
 connection.onDocumentFormatting((params, tokens) => {
