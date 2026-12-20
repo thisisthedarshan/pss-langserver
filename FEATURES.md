@@ -1,137 +1,103 @@
-# PSS Language Server
+# PSS Language Server: features and settings
 
-The PSS Language Server was crafted to accelerate programming in the PSS language, tailored to specific needs and styles. Below, you’ll find a detailed overview of its features, settings, and behaviors, designed to enhance your coding experience.
+This page is for people setting the server up in an editor, or writing a client for it. For installing, see the [README](README.md); for editor-specific steps, the [IDE setup guide](IDE-Setup.md).
 
----
-
-## Table of Contents
-
+- [Projects and file lists](#projects-and-file-lists)
 - [Settings](#settings)
-- [Behavior](#behavior)
-  - [Doxygen Comment Parsing](#doxygen-comment-parsing)
-  - [Variable, Function, Statement Information Comments](#variable-function-statement-information-comments)
-  - [Goto Definition and Declaration](#go-to-definition-go-to-declaration-references)
-  - [Semantic Highlighting](#semantic-highlighting)
-  - [Scopes](#scopes)
-  - [Automatic File Header](#automatic-file-header)
-  - [Enum Item Declaration](#enum-item-declaration)
-- [Custom Requests](#custom-requests)
-  - [1. `dsp/RequestDoxygenGeneration`](#1-dsprequestdoxygengeneration)
+- [Initialization options](#initialization-options)
+- [Language features](#language-features)
+- [Doc comments](#doc-comments)
+- [Formatting](#formatting)
+- [Custom requests and notifications](#custom-requests-and-notifications)
 
----
+## Projects and file lists
+
+The server indexes every `.pss` file under the workspace folders. Names resolve across files the way PSS 3.1 says: through packages, imports, `extend` and the core library.
+
+To say which files make up a project, use a file list (`.f` or `.psf`). It names `.pss` files and other lists, separated by spaces or line breaks:
+
+```f
+// the shared types
+common.f
+-f ip/blocks.f
+src/top.pss  src/env.pss
+-pss ${PROJ_ROOT}/shared/types.pss
+```
+
+- A path ending in `.f` or `.psf`, or one after `-f`/`-F`, includes that list; a cycle is broken. Problems with a list go to the server's log.
+- Relative paths are relative to the list that names them. Paths may be quoted.
+- `$VAR` and `${VAR}` come from the server's environment. A path that uses a variable that is not set is skipped.
+- `//` and `#` start a comment. Paths that do not end in `.pss` (C or SystemVerilog sources for another tool) and other options are ignored.
+
+Files named by the same list see each other; a list included by another belongs to that project. When there are several top-level lists, each is a project of its own, unless the setting `PSS.primaryFileList` picks one.
 
 ## Settings
 
-The language server relies on specific settings to function optimally. If not provided, default values are applied. Here’s a summary of these settings, their purposes, and expected input types:
+The server reads the `PSS` section of the workspace configuration (`workspace/configuration`), and reads it again when the client says it changed. Every setting is optional.
 
-| Setting                | Description                                                                  | Expected Input Type               | Default Value |
-|------------------------|------------------------------------------------------------------------------|-----------------------------------|---------------|
-| `PSS.tabspaces`        | Number of spaces to use instead of tabs during formatting                    | `number` (1-9)                    | `4`           |
-| `PSS.fileAuthor`       | Name of the code author for automatic file headers                           | `string` (e.g., "Darshan")        | `""`          |
-| `PSS.formatPatterns`   | Patterns to align neatly when formatting PSS code                            | `string[]` (e.g., ["=", "//"])    | `["=", "//"]` |
-| `PSS.autoFormatHeader` | Automatically add a [file header](#automatic-file-header) to processed files | `boolean`                         | `false`       |
-| `PSS.wrapAt`           | Wrap the code for the given number of characters                             | `number` (0 - no wrap; else > 69) | `0`  (no-wrap)|
+| Setting | Type | Default | What it does |
+| --- | --- | --- | --- |
+| `PSS.tabspaces` | number, 1 to 9 | `4` | Spaces per indent level. |
+| `PSS.formatPatterns` | string array | `["=", "//"]` | Tokens lined up across nearby lines, in the order given. A pattern matches whole tokens only: `=` never matches `<=` or `==`. |
+| `PSS.alignScope` | `chunk` or `global` | `chunk` | `chunk`: a group of aligned lines ends after 3 lines without the pattern. `global`: the whole `{ }` block lines up. |
+| `PSS.wrapAt` | number | `0` | Wrap lines wider than this, at 69 columns or more. `0` never wraps. |
+| `PSS.autoFormatHeader` | boolean | `false` | Add or update the Doxygen file header when formatting. |
+| `PSS.fileAuthor` | string | `""` | Author for the file header. |
+| `PSS.primaryFileList` | string | `""` | The file list that is the project, absolute or relative to the first workspace folder. Empty: every top-level list is a project. |
 
----
+## Initialization options
 
-## Behavior
+Options a client passes in `initializationOptions` when it starts the server:
 
-### Doxygen Comment Parsing
+| Option | Default | What it does |
+| --- | --- | --- |
+| `lexicalTokens: true` | off | Send keywords, strings, numbers, operators and comments as semantic tokens too, for editors with no PSS grammar of their own (Vim, for one). |
+| `semanticTokenTypes: "pss"` or `"standard"` | from the client's capabilities | Use the PSS token types (`component`, `action`, `buffer`, ...) or only the standard LSP ones. By default the server uses the PSS types unless the client lists the types it knows and they are not among them. |
+| `checkForUpdates: false` | on | Don't check GitHub for a newer release. A client that ships the server, like the VS Code extension, turns it off. |
+| `numberBitEdits: { command, token }` | off | Make each bit in a number's hover a link that runs `command` to flip that bit. `token` (16 characters or more) goes with every link, so the client can refuse links it did not ask for. |
 
-> [!NOTE]  
-> Current parsing logic for Doxygen comments is minimal. Comments are collected but not yet leveraged for features like autocompletion or hover information. Stay tuned for future updates that will put these comments to work!
+## Language features
 
-### Variable, Function, Statement Information Comments
+| LSP request | What it gives |
+| --- | --- |
+| Diagnostics | Syntax errors, names that don't resolve, type mismatches, values outside a field's domain, misplaced declarations. |
+| Hover | A name's declaration and doc comment; a package's purpose and contents; a number in decimal, hex and binary. |
+| Completion | Names in scope, members after `.`, package contents after `::`, what fits in a constraint, keywords, and Doxygen commands inside doc comments. |
+| Signature help | Parameters of the function being called, with their doc comments. |
+| Definition, declaration | Where a name is declared. For a package, every `package` statement of it. |
+| Type definition | Where the type of a field, handle, parameter or function call is declared. |
+| Implementation | For a type, its `extend` statements and the types derived from it. |
+| References | Every use of a name across the project, including `@param` mentions in doc comments. |
+| Semantic tokens | Full, range and delta. Names by kind, with modifiers (declaration, written, static, abstract, deprecated, core library, `rand`, the kind of type a value holds), and switched-off `compile if` branches as inactive. |
+| Formatting | See [Formatting](#formatting). |
 
-The server assumes that comments immediately preceding a statement describe that statement. For example:
+When a newer release is out on GitHub, the server says so once after it starts. It fetches only the public release list and sends nothing about you or your project; a failed check is silent.
 
-```pss
-component my_comp_c {
-  /* This comment sticks to 'a' like a loyal sidekick, not 'my_comp_c' */
-  int a = 69;
-}
-```
+## Doc comments
 
-> [!TIP]  
-> Think of these comments as little love notes for your code—sometimes they cling to the wrong element, but they mean well!
+The server reads Doxygen comments, `/** */`, `/*! */`, `///`, `//!` and `///<` after a member, and shows them in hover and completion. A comment documents the declaration right after it, or, with `<`, the one before it on the same line.
 
-### Go-To Definition, Go-To Declaration, References
+## Formatting
 
-The language server provides robust support for "Goto Declaration," "Goto Definition," and "Find References" features, enabling efficient navigation and exploration of PSS v3 codebases. These capabilities allow users to quickly trace variable instances, assignments, and references, streamlining development and debugging workflows.
+The formatter changes whitespace only, and checks that: if a result would change any token, it gives back the file as it was.
 
-Goto Declaration: Navigates to the location of the object's instance declaration (e.g., within a component, action, or struct block).
-Goto Definition: Locates all instances and assignments of the object, including its declaration and any assignment statements (e.g., my_var = 42;).
-Get References: Displays all instances of the object across the codebase.
+- Braces in the Google style: `{` on the line of its header, `}` on its own line.
+- One space after commas and around binary operators, the user's blank lines kept.
+- Strings, triple-quoted code and lines it cannot parse are left exactly as written.
+- `formatPatterns` line up visually, measured as the editor shows them (tabs and wide characters included).
+- With `wrapAt`, long calls break after `(` and each comma, one indent past where the call starts; long expressions break before their lowest-precedence operator.
 
-### Semantic Highlighting
+`pss-format` runs the same formatter from the command line; see the [README](README.md#formatting-from-the-command-line).
 
-Full semantic highlighting is supported for keywords, variables, functions, and other elements, making your PSS code pop with clarity and readability.
+## Custom requests and notifications
 
-### Scopes
+### `pss/fileLists` (request, and notification from the server)
 
-> [!NOTE]  
-> The extension collects code in a scoped format, but autocompletion isn’t yet scope-savvy. Expect smarter suggestions in future releases!
+The file lists the server found, and the primary one if it is set: `{ lists: string[], primary?: string }`, with absolute paths. A client sends the request with no parameters; the server sends the same object as a notification whenever the lists change. The VS Code extension uses it for its status bar picker.
 
-### Automatic File Header
+### `dsp/RequestDoxygenGeneration` (request)
 
-When enabled, this feature generates a Doxygen header for the specified file, including:
+A Doxygen comment template for the declaration on a line.
 
-- **@file**: The file name.
-- **@author**: The author (from settings).
-- **@brief**: A placeholder for a brief description (initially empty).
-- **@date**: The file’s creation date.
-- **Last Modified on**: Updates with each file modification.
-
-> [!TIP]  
-> It’s like having a meticulous librarian who stamps your files with the latest metadata—because who doesn’t love a well-documented masterpiece?
-
-This header is added to new files or refreshed upon modification, keeping your file’s details current.
-
-### Enum Item Declaration
-
-Per the Portable Stimulus Standard v3.0 LRM, enum item values are constant expressions. However, the current LSP assumes these are integers, reflecting the most common use case.
-
-> [!TIP]  
-> Enums: the fancy way to count sheep—or anything else. We’ll handle the numbers; you bring the imagination!
-
----
-
-## Limitations
-
-1. Currently the LSP can't parse usage of all reserved keywords in place of parameters or variable names. To see the keywords, check out the [Keywords](KEYWORDS.md) page.
-
-## Custom Requests
-
-Custom LSP requests are your ticket to a spiced-up IDE, unlocking quirky features like auto-documentation or project-specific magic. Why settle for vanilla when you can have extra flavor? Here’s what’s on the menu:
-
-### 1. `dsp/RequestDoxygenGeneration`
-
-#### Description
-
-The `dsp/RequestDoxygenGeneration` request allows the client to send a code line, line number, and file URI to the server. The server generates a Doxygen comment for the first entity (e.g., variable or function) in the line—excluding keywords—and returns the comment along with the entity’s keyword.
-
-#### Interfaces
-
-##### `DoxygenGenerationRequest`
-
-- **Purpose**: Structures the client’s request.
-- **Fields**:
-  - `line: string` - The code line to analyze.
-  - `lineNumber: number` - The line number for precision.
-  - `fileURI: string` - The file URI for context-aware processing (future-proofing!).
-
-##### `DoxygenGenerationResponse`
-
-- **Purpose**: Structures the server’s response.
-- **Fields**:
-  - `content: string` - The generated Doxygen comment.
-  - `keyword: string` - The entity (e.g., variable or function name) tied to the comment.
-
-#### Client Usage
-
-1. **Send Request**: The client builds a `DoxygenGenerationRequest` with the line, line number, and file URI, then sends it via `dsp/RequestDoxygenGeneration`.
-2. **Receive Response**: The server processes it, identifies the first entity, and returns a `DoxygenGenerationResponse` with the comment and keyword.
-3. **Apply Comment**: The client can insert the `content` above the line and use the `keyword` for validation or display.
-
-> [!TIP]  
-> It’s like having a documentation fairy—just wave your wand (or send a request), and voilà, instant comments!
+- Parameters: `{ line: string, lineNumber: number, fileURI: string }`, where `lineNumber` is one-based and `line` is the text of that line.
+- Result: `{ keyword: string, content: string }`: the name documented (empty when the line declares nothing) and the comment to insert above the line.
