@@ -45,6 +45,7 @@
  */
 
 import { isBuiltin, isDecl, isPackage, symKey, type BuiltinName, type BuiltinSym, type DeclSym, type FileId, type IndexedFile, type PackageSym, type ProjectIndex, type Sym } from './projectIndex';
+import { nearest } from './projectScope';
 import { RefFlag, Role, type CExpr, type Decl, type Extension, type Import, type TypeRef } from '../walker/summary';
 
 /** Scopes whose declarations are locals. */
@@ -194,6 +195,25 @@ export class Resolver {
     this.extTargets = new Map();
     this.extsByType = new Map();
     this.condMemo = new Map();
+  }
+
+  /**
+   * Of declarations of one name, the active ones the referring file can see
+   * and, when they are in several files, those nearest it (projectScope.ts).
+   */
+  seen(from: FileId, syms: readonly DeclSym[] | undefined): DeclSym[] {
+    if (!syms?.length) return [];
+    return this.nearest(from, syms.filter((x) => this.isActive(x)));
+  }
+
+  /** Of declarations of one name in several files, those visible from `from` and nearest it. */
+  nearest<T extends Sym>(from: FileId, syms: T[]): T[] {
+    if (!syms.length) return syms;
+    const files = new Set<FileId>();
+    for (const x of syms) if (isDecl(x)) files.add(x.file);
+    const here = this.f(from).path;
+    if (files.size < 2 && (!files.size || files.has(from) || !this.index.scope.allLists().size)) return syms;
+    return nearest(this.index.scope, here, syms, (x) => (isDecl(x) ? this.f(x.file).path : undefined));
   }
 
   private f(file: FileId): IndexedFile {
@@ -352,7 +372,7 @@ export class Resolver {
     for (const p of outward(pkg)) {
       const child = this.index.childPackages(p).get(name);
       if (child !== undefined) return [{ pkg: child }];
-      const members = (this.index.packageMembers(p).get(name) ?? []).filter((s) => this.isActive(s));
+      const members = this.seen(file, this.index.packageMembers(p).get(name));
       if (members.length) return members;
     }
     const alias = this.aliasesIn(file, scope, name, offset);
@@ -400,7 +420,7 @@ export class Resolver {
     let found: Sym[] = [];
     let from = '';
     for (const pkg of this.wildcardPackages(file, scope)) {
-      const here: Sym[] = (this.index.packageMembers(pkg).get(name) ?? []).filter((s) => this.isActive(s));
+      const here: Sym[] = this.seen(file, this.index.packageMembers(pkg).get(name));
       const child = this.index.childPackages(pkg).get(name);
       if (child !== undefined) here.push({ pkg: child });
       if (!here.length) continue;
@@ -456,8 +476,11 @@ export class Resolver {
     const all = this.extensionsOf(type);
     if (!all.length) return all;
     const v = this.visibility(from);
+    const scope = this.index.scope;
+    const here = this.f(from.file).path;
     return all.filter(({ file, ext }) => {
       if (!this.condActive(file, ext.cond, ext.branch)) return false;
+      if (!scope.visible(here, this.f(file).path)) return false;
       const e = ext.pkg;
       return e === '' || e === v.pkg || v.pkg.startsWith(e + '::') || v.wild.has(e);
     });
@@ -672,7 +695,7 @@ export class Resolver {
       if (!found.length || found.every((s) => this.decl(s as DeclSym).kind === 'actionForward')) {
         for (const e of this.visibleExtensions(t, from)) found.push(...this.bodyMembers(e.file, e.ext.scope, name));
       }
-      found = preferDefinitions(this, found).map((m) => (t.args ? { ...(m as DeclSym), owner: t } : m));
+      found = this.nearest(from.file, preferDefinitions(this, found)).map((m) => (t.args ? { ...(m as DeclSym), owner: t } : m));
       if (!found.length) {
         for (const sup of this.supertypes(t)) {
           found = this.typeMember(sup, name, from, seen);
@@ -725,7 +748,7 @@ export class Resolver {
       }
       const here = new Map<string, Sym[]>();
       for (const [n, syms] of own) {
-        const found = preferDefinitions(this, syms).map((m) => (t.args ? { ...(m as DeclSym), owner: t } : m));
+        const found = this.nearest(from.file, preferDefinitions(this, syms)).map((m) => (t.args ? { ...(m as DeclSym), owner: t } : m));
         if (found.length) here.set(n, found);
       }
       for (const sup of this.supertypes(t)) for (const [n, syms] of this.typeMembers(sup, from, seen)) if (!here.has(n)) here.set(n, syms);
@@ -749,7 +772,7 @@ export class Resolver {
   /** `sym::name`: a member of a package, or a static member of a type (types, constants, functions, enum items). */
   nsMember(sym: Sym, name: string, from: From): Sym[] {
     if (isPackage(sym)) {
-      const out: Sym[] = (this.index.packageMembers(sym.pkg).get(name) ?? []).filter((s) => this.isActive(s));
+      const out: Sym[] = this.seen(from.file, this.index.packageMembers(sym.pkg).get(name));
       const child = this.index.childPackages(sym.pkg).get(name);
       if (child !== undefined) out.push({ pkg: child });
       return out;
@@ -895,7 +918,7 @@ export class Resolver {
     // c. packages outward
     const pkg = f.summary.scopes[from.scope]?.pkg ?? '';
     for (const p of outward(pkg)) {
-      const found: Sym[] = (this.index.packageMembers(p).get(name) ?? []).filter((x) => this.isActive(x));
+      const found: Sym[] = this.seen(from.file, this.index.packageMembers(p).get(name));
       const child = this.index.childPackages(p).get(name);
       if (child !== undefined) found.push({ pkg: child });
       if (found.length) return found;
@@ -965,8 +988,8 @@ export class Resolver {
     for (const p of outward(pkg)) {
       const level = new Map<string, Sym[]>();
       for (const [n, syms] of this.index.packageMembers(p)) {
-        const active = syms.filter((x) => this.isActive(x));
-        if (active.length) level.set(n, [...active]);
+        const active = this.seen(from.file, syms);
+        if (active.length) level.set(n, active);
       }
       for (const [n, child] of this.index.childPackages(p)) {
         if (!level.has(n)) level.set(n, []);
@@ -1074,7 +1097,12 @@ export class Resolver {
       if (owner) return owner.flatMap((t) => this.typeMember(t, name, from));
     }
     const expectedEnum = role === Role.READ && !(flags & RefFlag.NS) ? this.expectedEnum?.(file, row) : undefined;
-    const found = this.lookup(from, name, { qualifier: !!(flags & RefFlag.NS), ...(expectedEnum ? { expectedEnum } : {}) });
+    let found = this.lookup(from, name, { qualifier: !!(flags & RefFlag.NS), ...(expectedEnum ? { expectedEnum } : {}) });
+    // A call names a function: when a name gives functions and other things (an action of the same name), take the functions.
+    if (flags & RefFlag.CALLED && found.length > 1) {
+      const fns = found.filter((x) => isDecl(x) && this.decl(x).kind === 'function');
+      if (fns.length) found = fns;
+    }
     if (!found.length && flags & RefFlag.CONSTRAINT && !(flags & RefFlag.NS)) {
       const targets = this.randomized(file, row);
       if (targets) return targets.flatMap((t) => this.typeOf(t)).flatMap((t) => (isDecl(t) ? this.typeMember(t, name, from) : []));

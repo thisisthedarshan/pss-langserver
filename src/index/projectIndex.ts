@@ -38,6 +38,7 @@
  *   files' diagnostics.
  */
 
+import { ProjectScope } from './projectScope';
 import type { Decl, Extension, FileSummary, Import, TemplateArg } from '../walker/summary';
 
 export type FileId = number;
@@ -115,6 +116,8 @@ export interface PackageStmt {
 }
 
 export class ProjectIndex {
+  /** Which files see each other (file lists; nearest declarations win). */
+  readonly scope = new ProjectScope();
   private readonly files = new Map<FileId, IndexedFile>();
   private readonly paths = new Map<string, FileId>();
   private nextId = 1;
@@ -171,6 +174,12 @@ export class ProjectIndex {
       this.setFile(old.path, old.summary, old.order);
       this.generation = generation;
     }
+  }
+
+  /** Call after the file lists change: what every file sees may have changed. */
+  scopeChanged(): void {
+    this.revision++;
+    this.generation++;
   }
 
   removeFile(path: string): void {

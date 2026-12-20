@@ -81,6 +81,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Value hints on fields: `@range`, `@min`, `@max` and `@default` written in a declaration's own comment, outside any `@param`, describe the declaration itself (a field, constant or variable, or a parameter through its trailing comment). In the brief or description only; outside `@param` a `@range` needs two bounds or brackets, so prose stays prose. Hover shows them. They are checked like parameter hints: against each other and against the initial value; on a type or function they are reported as unused.
 - Completion suggests the hinted values first where a value goes into a hinted field or parameter (assignments, `==` and `in` in constraints, call arguments): the `@default`, the `@range` bounds (`[0..32)` gives 0 and 31), `@min` and `@max`.
 - Hint checks (`src/index/hintChecks.ts`, code `hint-range`): a constant outside a hint is a warning, saying the value, the hint and the file and line it is written on: an argument for a hinted parameter, a value assigned to a hinted field, or compared with it by `==`. Constants are literals, expressions of literals and named constants with a known value.
+- Projects: `*.f` and `*.psf` file lists in the workspace define projects (tokens are paths or `-pss <path>`; `-f`/`-F` nest; `//` and `#` comments, quotes and `$VAR` are accepted; other options are skipped and logged). A file named in a list sees only the files of its lists and the core library. In a folder without lists, a name declared in several files resolves to the declarations nearest the referring file (fewest directory steps), so a folder holding several projects (a series of labs extending one component) keeps each apart; conflicts such as a field added twice are reported only between files in one list or, without lists, in the same directory tree.
+
 ### Deprecated
 
 - The ANTLR grammar (`src/grammar/antlr/`), its generated parser (`src/grammar/pss*.ts`, `src/grammar/doxygen*.ts`) and the parser built on it (`src/parser/`). They are replaced by the Tree-sitter grammar and the walkers, and kept as a reference until the language server has moved over.
@@ -95,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Completion of members where a type is expected (`n = comp.cfg.`) no longer hides a struct or collection member that leads to a value of that type (`sub` when `sub.deep` is an int, a list whose `size()` fits); such members follow the direct fits.
 - A client that cannot show the startup message no longer brings the server down: the rejected `window/showMessageRequest` was unhandled.
 - Watched-file changes reach the index: the entry file registered a second handler for them that replaced the server's.
+- A call (`copy(...)`) resolves to a function when the name also names an action.
 
 ## [0.4.2] - 2025-05-14
 

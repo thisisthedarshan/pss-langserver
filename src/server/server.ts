@@ -74,6 +74,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
   const pending = new Set<string>();
   let flush: NodeJS.Timeout | undefined;
   const workspace = new Workspace({
+    log: (m) => connection.console.log(m),
     ...(opts.wasmPath ? { wasmPath: opts.wasmPath } : {}),
     onUpdate: (uris, interfaceChanged) => {
       for (const u of uris) pending.add(u);
@@ -130,7 +131,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
   });
 
   connection.onInitialized(() => {
-    if (watchDynamic) void connection.client.register(DidChangeWatchedFilesNotification.type, { watchers: [{ globPattern: '**/*.pss' }] });
+    if (watchDynamic) void connection.client.register(DidChangeWatchedFilesNotification.type, { watchers: [{ globPattern: '**/*.{pss,f,psf}' }] });
     opts.onInitialized?.();
   });
 

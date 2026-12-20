@@ -337,6 +337,15 @@ class Checker {
     }
   }
 
+  /**
+   * Whether another file is surely in this file's project, so a conflict
+   * with it is an error (with no file lists, a folder may hold several
+   * projects: projectScope.ts).
+   */
+  private related(other: FileId): boolean {
+    return this.r.index.scope.related(this.f.path, this.r.index.file(other)!.path);
+  }
+
   /** Fields an extension adds must not repeat the initial definition's, nor another extension's in the same package (17.2.3). */
   private extensionFields(scope: number, pkg: string, target: DeclSym): void {
     const td = this.r.decl(target);
@@ -347,13 +356,13 @@ class Checker {
       const d = this.s.decls[row]!;
       if (!FIELD_KINDS.has(d.kind) || !this.r.isActive({ file: this.file, row })) continue;
       const first = initial.get(d.name);
-      if (first !== undefined) {
+      if (first !== undefined && this.related(target.file)) {
         this.add(d.nameStart, d.nameEnd, 1, 'extension-field',
           `'${d.name}' is already a field of ${td.name} in its initial definition (${this.where({ file: target.file, row: first })}); fields added by an extension need new names (LRM 17.2.3).`);
         continue;
       }
       for (const e of this.r.extensionsOf(target)) {
-        if (e.ext.pkg !== pkg || (e.file === this.file && e.ext.scope === scope)) continue;
+        if (e.ext.pkg !== pkg || (e.file === this.file && e.ext.scope === scope) || !this.related(e.file)) continue;
         const ef = this.r.index.file(e.file)!;
         const other = (ef.byScope[e.ext.scope] ?? []).find((x) => ef.summary.decls[x]!.name === d.name && FIELD_KINDS.has(ef.summary.decls[x]!.kind));
         if (other === undefined) continue;
@@ -378,7 +387,7 @@ class Checker {
       const sc = s.scopes[d.scope]!;
       if (sc.kind === 'package' || sc.kind === 'file') {
         const others = this.r.index.packageMembers(sc.kind === 'file' ? '' : sc.pkg).get(d.name) ?? [];
-        const first = others.find((o) => !SHARED_NAME.has(this.r.decl(o).kind) && this.r.isActive(o) && this.before(o, sym) && !this.exclusive(o, sym) && !compatible(this.r.decl(o), d));
+        const first = others.find((o) => !SHARED_NAME.has(this.r.decl(o).kind) && this.r.isActive(o) && this.related(o.file) && this.before(o, sym) && !this.exclusive(o, sym) && !compatible(this.r.decl(o), d));
         if (first) {
           const ns = sc.kind === 'file' ? 'the global package' : `package ${sc.pkg}`;
           this.add(d.nameStart, d.nameEnd, 1, 'duplicate',
@@ -416,7 +425,7 @@ class Checker {
       const bf = this.r.index.file(b.file)!;
       for (const o of bf.byScope[b.scope] ?? []) {
         const other = { file: b.file, row: o };
-        if (bf.summary.decls[o]!.name !== d.name || !this.before(other, sym) || !this.r.isActive(other) || this.exclusive(other, sym)) continue;
+        if (bf.summary.decls[o]!.name !== d.name || !this.related(b.file) || !this.before(other, sym) || !this.r.isActive(other) || this.exclusive(other, sym)) continue;
         this.add(d.nameStart, d.nameEnd, 1, 'duplicate',
           `'${d.name}' is already an item of ${td.name} (${this.where(other)}); enum items must be unique across the enum and its extensions (LRM 7.5 g).`);
         return;

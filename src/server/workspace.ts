@@ -28,6 +28,7 @@
  * cache and indexing workers are not built yet.
  */
 
+import { isFileList, readFileList } from './fileList';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -89,6 +90,8 @@ export interface WorkspaceOptions {
    * again, and whether declarations other files can see changed.
    */
   onUpdate?: (uris: string[], interfaceChanged: boolean) => void;
+  /** A message for the server log (file-list problems). */
+  log?: (message: string) => void;
   /** Grammar file, for tests. */
   wasmPath?: string;
 }
@@ -128,8 +131,38 @@ export class Workspace {
     addCoreLibrary(this.index, this.parser);
     for (const f of folders) this.roots.push(realPath(f));
     const files: string[] = [];
-    for (const root of this.roots) scan(root, files, Infinity, Infinity);
-    await this.indexFiles(files, false);
+    const lists: string[] = [];
+    for (const root of this.roots) scan(root, files, Infinity, Infinity, lists);
+    this.listFiles = lists;
+    await this.indexFiles([...files, ...this.readLists()], false);
+  }
+
+  /** The file lists found in the workspace folders. */
+  private listFiles: string[] = [];
+
+  /**
+   * Reads every file list into the project scope (design 6, source 1) and
+   * returns the files they name, which may lie outside the folders.
+   */
+  private readLists(): string[] {
+    const named: string[] = [];
+    for (const list of [...this.index.scope.allLists().keys()]) this.index.scope.removeList(list);
+    for (const list of this.listFiles) {
+      const l = readFileList(list, (p) => {
+        try {
+          return fs.readFileSync(p, 'utf8');
+        } catch {
+          return undefined;
+        }
+      });
+      const files = l.files.map(realPath);
+      if (!files.length) continue; // a Fortran source, or a list for another tool
+      this.index.scope.setList(list, files);
+      named.push(...files);
+      for (const pr of l.problems) this.opts.log?.(`${path.basename(pr.list)}: ${pr.message}`);
+    }
+    this.index.scopeChanged();
+    return named;
   }
 
   /** Summarizes files from disk, yielding to the event loop between chunks. */
@@ -213,13 +246,21 @@ export class Workspace {
   /** Files changed on disk (watched files): closed ones are summarized again, deleted ones removed. */
   filesChanged(changes: { uri: string; deleted: boolean }[]): void {
     let any = false;
+    let lists = false;
     for (const c of changes) {
       const p = uriToPath(c.uri);
+      if (isFileList(p)) {
+        if (c.deleted) this.listFiles = this.listFiles.filter((l) => l !== p);
+        else if (!this.listFiles.includes(p)) this.listFiles.push(p);
+        lists = any = true;
+        continue;
+      }
       if (!p.endsWith('.pss') || this.docByPath(p)) continue;
       if (c.deleted) this.index.removeFile(p);
       else this.indexDisk(p);
       any = true;
     }
+    if (lists) for (const p of this.readLists()) if (this.index.fileId(p) === undefined && !this.docByPath(p)) this.indexDisk(p);
     if (any) this.opts.onUpdate?.(this.openUris(), true);
   }
 
@@ -369,8 +410,8 @@ function isInside(p: string, root: string): boolean {
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
-/** Every `.pss` file under a directory, skipping build and VCS directories. */
-function scan(dir: string, out: string[], depth: number, cap: number): void {
+/** Every `.pss` file under a directory (and, given `lists`, every file list), skipping build and VCS directories. */
+function scan(dir: string, out: string[], depth: number, cap: number, lists?: string[]): void {
   if (depth < 0 || out.length >= cap) return;
   let entries: fs.Dirent[];
   try {
@@ -382,7 +423,8 @@ function scan(dir: string, out: string[], depth: number, cap: number): void {
     if (out.length >= cap) return;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
-      if (!SKIP_DIRS.has(e.name) && !e.name.startsWith('.')) scan(p, out, depth - 1, cap);
+      if (!SKIP_DIRS.has(e.name) && !e.name.startsWith('.')) scan(p, out, depth - 1, cap, lists);
     } else if (e.isFile() && e.name.endsWith('.pss')) out.push(realPath(p));
+    else if (lists && e.isFile() && isFileList(e.name)) lists.push(realPath(p));
   }
 }
