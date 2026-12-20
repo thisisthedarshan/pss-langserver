@@ -119,7 +119,10 @@ test('hover: the declaration, where it lives and its doc comment, at UTF-16 posi
     assert.match(h.contents.value, /const int BURST = 4/);
     assert.match(h.contents.value, /The burst size\./);
     assert.deepEqual(h.range, { start: { line: 1, character: 28 }, end: { line: 1, character: 33 } });
-    assert.equal(await c.rpc.sendRequest('textDocument/hover', { textDocument: { uri }, position: { line: 0, character: 3 } }), null);
+    // the keyword `struct` has its description; the brace after the name has nothing
+    const k = (await c.rpc.sendRequest('textDocument/hover', { textDocument: { uri }, position: { line: 0, character: 3 } })) as { contents: { value: string } };
+    assert.match(k.contents.value, /^`struct` \(keyword\)/);
+    assert.equal(await c.rpc.sendRequest('textDocument/hover', { textDocument: { uri }, position: { line: 0, character: 9 } }), null);
   } finally {
     await c.close();
   }

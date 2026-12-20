@@ -31,6 +31,7 @@ import { declMarkdown, paramMarkdown } from '../walker/docRender';
 import { Mod, RefFlag, type Decl } from '../walker/summary';
 import type { Engine } from './engine';
 import { symbolAt } from './navigation';
+import { keywordHover, numberHover } from './hoverExtras';
 import type { Hover } from './protocol';
 import { paramsText } from './signature';
 
@@ -55,6 +56,10 @@ const KIND_WORD: Partial<Record<Decl['kind'], string>> = {
 };
 
 export function hoverAt(e: Engine, file: FileId, offset: number): Hover | undefined {
+  return symbolHover(e, file, offset) ?? literalHover(e, file, offset);
+}
+
+function symbolHover(e: Engine, file: FileId, offset: number): Hover | undefined {
   const at = symbolAt(e, file, offset);
   if (!at) return undefined;
   if (at.syms[0]) return render(e, at.syms[0], at.range);
@@ -74,6 +79,20 @@ export function hoverAt(e: Engine, file: FileId, offset: number): Hover | undefi
   if (!m) return undefined;
   const sig = `${m.name}(${m.params.map((p) => `${ty(e, p.type)} ${p.name}`).join(', ')}): ${ty(e, m.returns)}`;
   return { contents: { kind: 'markdown', value: `\`\`\`pss\n${sig}\n\`\`\`\n\n${m.doc} (LRM ${m.clause})` }, range: at.range };
+}
+
+/** A keyword or number under the cursor (in code, not in a comment or string). */
+function literalHover(e: Engine, file: FileId, offset: number): Hover | undefined {
+  const tree = e.typer.treeOf(file);
+  if (!tree) return undefined;
+  for (const at of [offset, offset - 1]) {
+    if (at < 0) continue;
+    const leaf = tree.rootNode.descendantForIndex(at, at);
+    if (!leaf || leaf.type === 'comment' || leaf.startIndex > offset || leaf.endIndex < offset) continue;
+    const h = numberHover(leaf) ?? keywordHover(leaf);
+    if (h) return h;
+  }
+  return undefined;
 }
 
 function ty(e: Engine, t: Ty): string {

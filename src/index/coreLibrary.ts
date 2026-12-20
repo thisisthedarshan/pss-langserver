@@ -43,7 +43,12 @@ const STD_PKG = String.raw`/**
 package std_pkg {
 
   /** Byte order of a packed struct. */
-  enum endianness_e { LITTLE_ENDIAN, BIG_ENDIAN };
+  enum endianness_e {
+    /** Fields fill the packed register from its least significant bit, and it is stored low byte first (the default). */
+    LITTLE_ENDIAN,
+    /** Fields fill the packed register from its most significant bit, and it is stored high byte first. */
+    BIG_ENDIAN
+  };
 
   /**
    * Base of structs whose fields are packed into consecutive bits.
@@ -78,7 +83,18 @@ package std_pkg {
   solve function void print(string format_str, type... args);
 
   /** How much detail a message carries; the tool decides which levels are shown. */
-  enum message_verbosity_e { NONE, LOW, MEDIUM, HIGH, FULL };
+  enum message_verbosity_e {
+    /** Not verbose: a critical message, issued at every run verbosity. */
+    NONE,
+    /** An important message, issued unless the run's verbosity is NONE. */
+    LOW,
+    /** A message of ordinary detail, issued when the run's verbosity is MEDIUM or above. */
+    MEDIUM,
+    /** A detailed message, issued when the run's verbosity is HIGH or FULL. */
+    HIGH,
+    /** The most verbose: extra detail, issued only when the run's verbosity is FULL. */
+    FULL
+  };
 
   /**
    * Reports a message at a verbosity level.
@@ -95,7 +111,14 @@ package std_pkg {
   static const file_handle_t nullfilehandle;
 
   /** How file_open opens a file. */
-  enum file_option_e { TRUNCATE, APPEND, READ };
+  enum file_option_e {
+    /** Open for writing; an existing file is emptied first. */
+    TRUNCATE,
+    /** Open for writing at the end of the file, keeping what is there. */
+    APPEND,
+    /** Open for reading. */
+    READ
+  };
 
   /**
    * Opens a file. Solve platform only.
@@ -277,7 +300,14 @@ package executor_pkg {
   struct empty_executor_trait_s : executor_trait_s { };
 
   /** The language of generated target code. */
-  enum target_language_e { C, CPP, SV };
+  enum target_language_e {
+    /** Generate C code. */
+    C,
+    /** Generate C++ code. */
+    CPP,
+    /** Generate SystemVerilog code. */
+    SV
+  };
 
   /** A unit of generated target code: its file and language. */
   component target_execution_unit_c {
@@ -420,11 +450,28 @@ package addr_reg_pkg {
   };
 
   /** Whether a claim's memory may be shared with other claims. */
-  enum alloc_access_mode_e { EXCLUSIVE, SHARED };
+  enum alloc_access_mode_e {
+    /** The claim's memory is used by this claim alone. */
+    EXCLUSIVE,
+    /** The claim's memory may also be given to other shared claims. */
+    SHARED
+  };
   /** How shared claims are placed relative to each other. */
-  enum alloc_share_mode_e { RANDOM, OVERLAP, SAME_ADDRESS };
-  /** Whether allocation may skip a region. */
-  enum alloc_skip_mode_e { DONT_SKIP, SKIP };
+  enum alloc_share_mode_e {
+    /** No further requirement: the claim may share memory with other shared claims in any way, or none. */
+    RANDOM,
+    /** The claim overlaps every other OVERLAP claim with the same tag (the tag must be 0 or more). */
+    OVERLAP,
+    /** The claim gets the same address as every other shared claim with the same tag (the tag must be 0 or more). */
+    SAME_ADDRESS
+  };
+  /** Whether a claim is allocated at all. */
+  enum alloc_skip_mode_e {
+    /** The claim is allocated (the default). */
+    DONT_SKIP,
+    /** The claim is void: allocation may ignore it. Used to allocate a claim only under some condition. */
+    SKIP
+  };
 
   /** How a claim is allocated. */
   struct alloc_base_mode_s {
@@ -650,7 +697,14 @@ package addr_reg_pkg {
   }
 
   /** Which accesses a register allows. */
-  enum reg_access { READWRITE, READONLY, WRITEONLY };
+  enum reg_access {
+    /** The register may be read and written. */
+    READWRITE,
+    /** The register may only be read. */
+    READONLY,
+    /** The register may only be written. */
+    WRITEONLY
+  };
 
   /**
    * A register whose value is a struct or integer type.
