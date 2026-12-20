@@ -27,6 +27,7 @@
 import type { Node, Tree } from '../walker/parser';
 import { FormatOptions } from './options';
 import { visualWidth } from './width';
+import { alignLines } from './align';
 
 export interface Tok {
   node: Node;
@@ -329,6 +330,7 @@ export function formatText(text: string, parse: Parse, o: FormatOptions): Format
     if (!toks.length) return unchanged();
     const verbatim = errorRows(tree.rootNode);
     const lines = layoutLines(src, toks, verbatim, o);
+    alignLines(lines, o);
     resolveAnchors(lines, o.tabspaces);
     let out = renderLines(lines);
     const tail = src.slice(toks[toks.length - 1].end);

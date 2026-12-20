@@ -19,14 +19,11 @@
 
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { formatText, FormatResult } from '../../src/format/formatter';
-import { DEFAULT_OPTIONS, FormatOptions } from '../../src/format/options';
+import { formatText } from '../../src/format/formatter';
+import { DEFAULT_OPTIONS } from '../../src/format/options';
 import { getParser } from '../walker/helpers';
+import { fmt } from './helpers';
 
-export async function fmt(text: string, o: Partial<FormatOptions> = {}): Promise<FormatResult> {
-  const p = await getParser();
-  return formatText(text, t => p.parse(t), { ...DEFAULT_OPTIONS, formatPatterns: [], ...o });
-}
 const lines = (...l: string[]): string => l.join('\n') + '\n';
 
 test('Google braces, one statement per line, indent', async () => {
