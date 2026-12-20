@@ -81,6 +81,11 @@ function ty(e: Engine, t: Ty): string {
 }
 
 function render(e: Engine, sym: Sym, range: { start: number; end: number }): Hover | undefined {
+  return { contents: { kind: 'markdown', value: symbolMarkdown(e, sym) }, range };
+}
+
+/** What hover shows for a symbol: its declaration, where it is, and its documentation. */
+export function symbolMarkdown(e: Engine, sym: Sym): string {
   const parts: string[] = [];
   if (isPackage(sym)) {
     parts.push(code(`package ${sym.pkg}`));
@@ -100,7 +105,7 @@ function render(e: Engine, sym: Sym, range: { start: number; end: number }): Hov
     const doc = t ? (d.kind === 'parameter' || d.kind === 'templateParam' ? paramMarkdown(t, s, sym.row) : declMarkdown(t, sym.row)) : undefined;
     if (doc) parts.push(doc);
   }
-  return { contents: { kind: 'markdown', value: parts.filter(Boolean).join('\n\n') }, range };
+  return parts.filter(Boolean).join('\n\n');
 }
 
 function code(text: string): string {

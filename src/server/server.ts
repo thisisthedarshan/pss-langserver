@@ -119,7 +119,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
         ...opts.extraCapabilities,
         textDocumentSync: TextDocumentSyncKind.Incremental,
         hoverProvider: true,
-        completionProvider: { triggerCharacters: ['.', ':', '(', ',', ' '] },
+        completionProvider: { triggerCharacters: ['.', ':', '(', ',', ' ', '@'], resolveProvider: true },
         signatureHelpProvider: { triggerCharacters: ['(', ','], retriggerCharacters: [')'] },
         semanticTokensProvider: { legend, range: true, full: { delta: true } },
         definitionProvider: true,
@@ -175,11 +175,20 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
           ...(i.documentation ? { documentation: i.documentation } : {}),
           sortText: i.sortText,
           ...(i.filterText !== undefined ? { filterText: i.filterText } : {}),
+          ...(i.data ? { data: i.data } : {}),
           insertTextFormat: snippet && snippets ? InsertTextFormat.Snippet : InsertTextFormat.PlainText,
           textEdit: { range: range(i.replace), newText: snippet && !snippets ? plainSnippet(text) : text },
         };
       }),
     };
+  });
+
+  connection.onCompletionResolve(async (item): Promise<CompletionItem> => {
+    await workspace.ready;
+    const data = item.data as { file?: unknown; row?: unknown } | undefined;
+    if (typeof data?.file !== 'number' || typeof data.row !== 'number') return item;
+    const doc = workspace.engine.completionDoc({ file: data.file, row: data.row });
+    return doc ? { ...item, documentation: { kind: 'markdown', value: doc } } : item;
   });
 
   connection.onSignatureHelp(async (p): Promise<SignatureHelp | null> => {

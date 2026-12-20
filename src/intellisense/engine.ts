@@ -32,7 +32,8 @@ import type { PssParser } from '../walker/parser';
 import type { FileSummary } from '../walker/summary';
 import { Completer } from './completion';
 import { inCommentOrLiteral, withCursor, type Cursor } from './cursor';
-import { hoverAt } from './hover';
+import { hoverAt, symbolMarkdown } from './hover';
+import { docCommentAt, docCompletion } from './docCompletion';
 import { docTemplateAt, type DocTemplate } from './docTemplate';
 import { definitionAt, referencesAt } from './navigation';
 import type { Location } from '../index/queries';
@@ -101,7 +102,12 @@ export class Engine {
   /** Completion at an offset of a file whose current text the index holds. */
   complete(file: FileId, offset: number): CompletionList {
     const text = this.textOf(file);
-    if (text === undefined || inCommentOrLiteral(this.typer.treeOf(file), text, offset)) return { items: [], isIncomplete: false };
+    if (text === undefined) return { items: [], isIncomplete: false };
+    const tree = this.typer.treeOf(file);
+    const doc = docCommentAt(tree, offset);
+    const summary = this.index.file(file)?.summary;
+    if (doc && summary) return { items: docCompletion(file, summary, text, doc, offset), isIncomplete: false };
+    if (inCommentOrLiteral(tree, text, offset)) return { items: [], isIncomplete: false };
     const items = this.withCursor(file, text, offset, (c) => new Completer(this, c).run());
     return { items, isIncomplete: false };
   }
@@ -111,6 +117,13 @@ export class Engine {
     const text = this.textOf(file);
     if (text === undefined || inCommentOrLiteral(this.typer.treeOf(file), text, offset)) return undefined;
     return this.withCursor(file, text, offset, (c) => signatureAt(this, c, offset));
+  }
+
+  /** The documentation of a completion item's declaration (`completionItem/resolve`). */
+  completionDoc(data: { file: number; row: number }): string | undefined {
+    const f = this.index.file(data.file);
+    if (!f || !f.summary.decls[data.row]) return undefined;
+    return symbolMarkdown(this, { file: data.file, row: data.row });
   }
 
   /** Hover at an offset: the declaration, its type and value, and its documentation. */

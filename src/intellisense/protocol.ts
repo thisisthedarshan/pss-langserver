@@ -52,6 +52,8 @@ export interface CompletionItem {
   insertTextFormat?: InsertTextFormat;
   /** Offsets of the text the item replaces (the word at the cursor). */
   replace: { start: number; end: number };
+  /** The declaration the item names, for `completionItem/resolve`. */
+  data?: { file: number; row: number };
 }
 
 export interface CompletionList {

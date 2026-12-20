@@ -115,6 +115,8 @@ interface Candidate {
   insert?: string;
   snippet?: boolean;
   filter?: string;
+  /** The declaration named, for the documentation `completionItem/resolve` adds. */
+  sym?: DeclSym;
 }
 
 export class Completer {
@@ -139,6 +141,7 @@ export class Completer {
   run(): CompletionItem[] {
     const c = this.c;
     const refs = c.summary.refs;
+    if (this.bindContext()) return this.items();
     if (c.designator) this.designators();
     else if (c.row >= 0) {
       const row = c.row;
@@ -146,7 +149,9 @@ export class Completer {
       if (role === Role.INIT_FIELD) this.designators();
       else if (refs.head[row] !== row) {
         const prev = row - 1;
-        if (refs.flags[prev]! & RefFlag.NS) this.nsMembers(this.r.resolveRef(c.file, prev), role === Role.TYPE);
+        // At the start of a procedural statement `p::` may begin a call or a value as well as a declaration's type.
+        const valuesToo = this.proceduralStart(refs.start[refs.head[row]!]!);
+        if (refs.flags[prev]! & RefFlag.NS) this.nsMembers(this.r.resolveRef(c.file, prev), role === Role.TYPE && !valuesToo, valuesToo);
         else this.members(this.receiverType(prev), role);
       } else {
         const object = this.t.objectTypeAt(c.file, c.start);
@@ -156,17 +161,118 @@ export class Completer {
         } else if (role === Role.TYPE || role === Role.TRAVERSE) {
           this.types();
           if (role === Role.TYPE && this.statementStart()) this.statement(false);
-        } else if (role !== Role.IMPORT && role !== Role.LABEL) {
+        } else if (role === Role.IMPORT) {
+          this.packages();
+        } else if (role !== Role.LABEL) {
           this.traversedMembers();
           if (this.statementStart()) this.statement(true);
           else this.values();
         }
       }
+    } else if (this.qualified()) {
+      // `p::` with no reference recorded (an incomplete statement the parser could not place)
     } else if (!this.namingDeclaration() && this.statementStart()) {
       this.statement(true);
       this.types();
+    } else if (!this.namingDeclaration() && this.typeKindsAsked()) {
+      // `pool _;`, `input _` before the statement is complete: the parser has no reference here yet.
+      this.types();
     }
     return this.items();
+  }
+
+  /** `a::b::_` read from the text: the members of what the qualifier names. */
+  private qualified(): boolean {
+    const before = this.c.text.slice(Math.max(0, this.c.start - 200), this.c.start);
+    const m = /(?:^|[^\w:])((?:[A-Za-z_]\w*\s*::\s*)+)$/.exec(before);
+    if (!m) return false;
+    const path = m[1]!.replace(/\s+/g, '').replace(/::$/, '');
+    const syms = this.r.resolvePath(this.from, path);
+    if (!syms.length) return true;
+    const head = this.c.start - m[1]!.length;
+    const values = this.proceduralStart(head);
+    this.nsMembers(syms, !values && !this.inExpression(head), values);
+    return true;
+  }
+
+  /** Whether an offset is inside an expression (after `=`, `(`, `,`, an operator): not a declaration's type. */
+  private inExpression(at: number): boolean {
+    const before = this.c.text.slice(Math.max(0, at - 40), at).replace(/\s+$/, '');
+    return /[=(,&|!<>+\-*/%?:[]$/.test(before) && !/::$/.test(before);
+  }
+
+  /** Whether a procedural statement (exec, function, activity, constraint) starts at an offset. */
+  private proceduralStart(at: number): boolean {
+    const kind = this.scopeKind();
+    if (kind !== 'exec' && kind !== 'function' && kind !== 'activity' && kind !== 'constraint') return false;
+    return this.statementStart(at);
+  }
+
+  /** `import _`: the packages, top level and nested, visible here (18.1.3). */
+  private packages(): void {
+    const seen = new Set<string>();
+    const add = (name: string, pkg: string) => {
+      if (seen.has(pkg)) return;
+      seen.add(pkg);
+      this.add({ label: name, rank: RANK.neutral, kind: CompletionItemKind.Module, detail: `package ${pkg}` });
+    };
+    for (const [name, syms] of this.r.visibleNames(this.from)) for (const s of syms) if (isPackage(s)) add(name, s.pkg);
+    for (const [name, pkg] of this.e.index.childPackages('')) add(name, pkg);
+  }
+
+  /**
+   * `bind`: after the keyword, the pools and flow or resource references in
+   * scope; after the pool, what it binds to (16.4, Syntax 102): `*` (every
+   * matching reference in this component and below), a brace list, a
+   * component instance path, or an action's input, output or resource field.
+   */
+  private bindContext(): boolean {
+    const before = this.c.text.slice(Math.max(0, this.c.start - 200), this.c.start);
+    const m = /(?:^|[;{}\s])bind\s+(?:([A-Za-z_][\w.]*)\s*(\{[^}]*)?)?$/.exec(before);
+    if (!m) return false;
+    const comp = this.r.enclosingType(this.c.file, this.from.scope);
+    if (!m[1]) {
+      // `bind _`: the pools of the component (and flow-object fields in an activity)
+      for (const [name, syms] of this.r.visibleNames(this.from)) {
+        const s = syms[0];
+        if (!s || !isDecl(s)) continue;
+        const d = this.r.decl(s);
+        if (d.kind === 'pool' || d.kind === 'flowRef' || d.kind === 'resourceRef') this.add(this.declCandidate(name, s, d, RANK.exact));
+      }
+      return true;
+    }
+    if (m[1] && m[1].endsWith('.')) return false; // a path being written: member completion handles it
+    if (!m[2]) {
+      this.add({ label: '*', rank: RANK.item, kind: CompletionItemKind.Keyword, detail: 'every matching reference in this component and its sub-components' });
+      this.add({ label: '{ }', rank: RANK.item, kind: CompletionItemKind.Snippet, detail: 'a list of bind targets', insert: '{ ${1} }', snippet: true, filter: '{' });
+    }
+    if (!comp) return true;
+    // the pool's object type, to offer only the fields it can bind
+    const pool = this.r.lookup(this.from, m[1].split('.')[0]!).find(isDecl);
+    const poolType = pool ? deref(this.t.tyOfSym(pool)) : undefined;
+    const poolDecl = poolType?.k === 'user' ? poolType.decl : undefined;
+    for (const [name, syms] of this.r.typeMembers(comp.type, this.from)) {
+      const s = syms[0];
+      if (!s || !isDecl(s)) continue;
+      const d = this.r.decl(s);
+      if (d.kind === 'componentField') {
+        const t = deref(this.t.tyOfSym(s));
+        if (t.k === 'user' && this.r.decl(t.decl).kind === 'component') {
+          this.add({ ...this.declCandidate(name, s, d, RANK.converts), insert: `${name}.`, detail: `${this.name(t)} instance: bind in it (${name}.* or ${name}.<action>.<field>)` });
+        }
+      } else if (d.kind === 'action') {
+        for (const [fname, fs] of this.r.typeMembers(s, this.from)) {
+          const f = fs[0];
+          if (!f || !isDecl(f)) continue;
+          const fd = this.r.decl(f);
+          if (fd.kind !== 'flowRef' && fd.kind !== 'resourceRef') continue;
+          const ft = deref(this.t.tyOfSym(f));
+          if (poolDecl && !(ft.k === 'user' && (symKey(ft.decl) === symKey(poolDecl) || this.t.isSubtype(ft.decl, poolDecl)))) continue;
+          this.add({ label: `${name}.${fname}`, rank: RANK.exact, kind: CompletionItemKind.Field, detail: this.name(ft), sym: f, filter: `${name}.${fname}` });
+        }
+      }
+    }
+    return true;
   }
 
   // ------------------------------------------------------------ contexts
@@ -177,9 +283,9 @@ export class Completer {
   }
 
   /** Whether the word starts a statement or item: after `;`, `{`, `}`, `else` or a label's `:`. */
-  private statementStart(): boolean {
+  private statementStart(at = this.c.start): boolean {
     const text = this.c.text;
-    let i = this.c.start - 1;
+    let i = at - 1;
     for (;;) {
       while (i >= 0 && /\s/.test(text[i]!)) i--;
       // Skip a comment ending here.
@@ -234,19 +340,39 @@ export class Completer {
   private types(): void {
     const kinds = this.typeKindsAsked();
     const builtins = kinds === undefined;
+    const typeRank = !kinds && this.proceduralStart(this.c.start) ? RANK.type : RANK.neutral;
     for (const [name, syms] of this.r.visibleNames(this.from)) {
       const s = syms[0]!;
       if (isPackage(s)) {
-        this.add({ label: name, rank: RANK.type, kind: CompletionItemKind.Module, detail: `package ${s.pkg}` });
+        // After `input`, `lock`, `pool` ...: only a package that has such a type is a way to one.
+        if (!kinds || this.packageHas(s.pkg, kinds)) this.add({ label: name, rank: RANK.type, kind: CompletionItemKind.Module, detail: `package ${s.pkg}` });
         continue;
       }
       if (!isDecl(s)) continue;
       const d = this.r.decl(s);
       if (!TYPE_KINDS.has(d.kind) && d.kind !== 'packageAlias') continue;
-      if (kinds && !kinds.includes(d.kind) && d.kind !== 'typedef' && d.kind !== 'packageAlias') continue;
-      this.add(this.declCandidate(name, s, d, RANK.neutral));
+      if (kinds && !kinds.includes(this.kindBehind(s)) && d.kind !== 'packageAlias') continue;
+      // At a procedural statement's start a declaration's type is possible, but values and calls come first.
+      this.add(this.declCandidate(name, s, d, typeRank));
     }
     if (builtins) for (const k of TYPE_KEYWORDS) this.add({ label: k, rank: RANK.keyword, kind: CompletionItemKind.Keyword });
+  }
+
+  /** The kind of type a declaration names, through typedefs. */
+  private kindBehind(s: DeclSym, depth = 0): Decl['kind'] {
+    const d = this.r.decl(s);
+    if (d.kind !== 'typedef' || depth > 8) return d.kind;
+    const t = this.r.resolveTypeRef(this.r.fromDecl(s), d.type).find(isDecl);
+    return t ? this.kindBehind(t, depth + 1) : d.kind;
+  }
+
+  /** Whether a package (or one nested in it) declares a type of one of these kinds. */
+  private packageHas(pkg: string, kinds: readonly Decl['kind'][], depth = 0): boolean {
+    for (const syms of this.e.index.packageMembers(pkg).values()) {
+      for (const s of this.r.seen(this.c.file, syms)) if (kinds.includes(this.kindBehind(s))) return true;
+    }
+    if (depth < 3) for (const child of this.e.index.childPackages(pkg).values()) if (this.packageHas(child, kinds, depth + 1)) return true;
+    return false;
   }
 
   /** The kinds of type the keyword before the word asks for, or undefined for any type. */
@@ -311,21 +437,21 @@ export class Completer {
     }
   }
 
-  private nsMembers(prev: Sym[], typesOnly: boolean): void {
+  private nsMembers(prev: Sym[], typesOnly: boolean, statement = false): void {
     const s = prev[0];
     if (!s) return;
     let members: Map<string, Sym[]>;
     if (isPackage(s)) {
       members = new Map();
       for (const [n, syms] of this.e.index.packageMembers(s.pkg)) {
-        const active = syms.filter((x) => this.r.isActive(x));
-        if (active.length) members.set(n, [...active]);
+        const active = this.r.seen(this.c.file, syms);
+        if (active.length) members.set(n, active);
       }
       for (const [n, child] of this.e.index.childPackages(s.pkg)) if (!members.has(n)) members.set(n, [{ pkg: child }]);
     } else if (isDecl(s) && this.t.isTypeDecl(s)) {
       members = this.r.typeMembers(s, this.from);
     } else return;
-    const expected = typesOnly ? undefined : this.expected();
+    const expected = typesOnly || statement ? undefined : this.expected();
     const exp = deref(expected ?? { k: 'unknown' });
     const allowed = isDecl(s) && exp.k === 'enum' && exp.decl.file === s.file && exp.decl.row === s.row ? this.domainItems(s) : undefined;
     for (const [name, syms] of members) {
@@ -351,7 +477,7 @@ export class Completer {
         if (rank !== undefined) this.add(this.declCandidate(name, m, d, rank === RANK.exact ? RANK.item : rank));
         continue;
       }
-      const cand = this.valueCandidate(name, m, expected, false);
+      const cand = this.valueCandidate(name, m, expected, false, statement);
       if (cand) this.add(cand);
       // A struct or collection that holds a value of the expected type is the way to it: keep it, after the fits.
       else if (expected && VALUE_KINDS.has(d.kind) && this.leadsTo(this.t.tyOfSym(m), expected)) this.add(this.declCandidate(name, m, d, RANK.path));
@@ -579,7 +705,7 @@ export class Completer {
       if (cand) this.add(cand);
     }
     if (exp && !assignableOnly) {
-      if (target.k === 'bool') for (const k of ['true', 'false']) this.add({ label: k, rank: RANK.keywordFit, kind: CompletionItemKind.Keyword });
+      if (target.k === 'bool') for (const k of ['true', 'false']) this.add({ label: k, rank: RANK.item, kind: CompletionItemKind.Keyword });
       if (target.k === 'ref' || target.k === 'chandle' || exp.k === 'ref') this.add({ label: 'null', rank: RANK.keywordFit, kind: CompletionItemKind.Keyword });
       if (target.k === 'user' && !constantsOnly) this.aggregateSnippet(target.decl);
       if (!constantsOnly) this.paths(visible, exp);
@@ -703,11 +829,15 @@ export class Completer {
       const target = this.t.functionTarget(s);
       const returns = target?.returns ?? this.t.tyOfSym(s);
       if (returns.k === 'void' && expected && !statement) return undefined;
+      // Where a bool is expected, true, false and bool values are offered, not calls (a file test is not a flag).
+      if (!statement && expected && deref(expected).k === 'bool') return undefined;
       const rank = returns.k === 'void' ? RANK.neutral : this.rankOf(returns, expected);
       if (rank === undefined) return undefined;
       const params = target?.params ?? [];
       const required = params.filter((p) => !p.default);
-      const insert = this.callFollows() ? undefined : `${name}(${required.map((p, i) => `\${${i + 1}:${p.name}}`).join(', ')})`;
+      // A call that is a whole statement ends with ';' (unless one is already there).
+      const semi = statement && !/^\s*;/.test(this.c.original.slice(this.c.end)) ? ';' : '';
+      const insert = this.callFollows() ? undefined : `${name}(${required.map((p, i) => `\${${i + 1}:${p.name}}`).join(', ')})${semi}$0`;
       return {
         label: name,
         rank,
@@ -715,6 +845,7 @@ export class Completer {
         detail: `${name}(${target ? paramsText(this.e, target).join(', ') : ''}): ${this.name(returns)}`,
         ...(this.e.brief(s) ? { doc: this.e.brief(s) } : {}),
         ...(insert ? { insert, snippet: true } : {}),
+        sym: s,
       };
     }
     if (!VALUE_KINDS.has(d.kind) && d.kind !== 'enumItem') return undefined;
@@ -735,7 +866,7 @@ export class Completer {
     }
     const kind = d.kind === 'field' && d.mods & Mod.CONST ? CompletionItemKind.Constant : KIND_OF[d.kind] ?? CompletionItemKind.Variable;
     const doc = this.e.brief(s);
-    return { label: name, rank, kind, ...(detail ? { detail } : {}), ...(doc ? { doc } : {}) };
+    return { label: name, rank, kind, ...(detail ? { detail } : {}), ...(doc ? { doc } : {}), sym: s };
   }
 
   /** Whether `(` already follows the word, so a call needs no parentheses inserted. */
@@ -769,6 +900,7 @@ export class Completer {
         sortText: String(i).padStart(5, '0'),
         ...(c.filter ? { filterText: c.filter } : {}),
         ...(c.insert ? { insertText: c.insert, insertTextFormat: c.snippet ? InsertTextFormat.Snippet : InsertTextFormat.PlainText } : {}),
+        ...(c.sym ? { data: { file: c.sym.file, row: c.sym.row } } : {}),
         replace: { start: this.c.start, end: this.c.end },
       }));
   }

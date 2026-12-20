@@ -75,10 +75,10 @@ test('assignments and initializers: exact types first, then what converts, then 
   for (const no of ['m', 'on', 'label_s', 'send', 'x']) assert.ok(!got.includes(no), `${no} offered: ${got.join(' ')}`);
 });
 
-test('conditions and logical operators expect bool', async () => {
+test('conditions and logical operators expect bool: true and false first, then bool values; no calls', async () => {
   for (const body of ['if (‸) { }', 'if (on && ‸) { }', 'repeat { } while (‸);']) {
     const got = await labels(at(body));
-    assert.deepEqual(got.slice(0, 3), ['on', 'true', 'false'], body + ': ' + got.join(' '));
+    assert.deepEqual(got.slice(0, 3), ['true', 'false', 'on'], body + ': ' + got.join(' '));
     assert.ok(!got.includes('n') && !got.includes('label_s'), body + ': ' + got.join(' '));
   }
 });
@@ -323,4 +323,97 @@ function void setup_f(int len, int ch);
   assert.deepEqual((await labels(`struct s {\n    ${field}\n    exec post_solve { depth = ‸; }\n}\n`)).slice(0, 2), ['0', '31']);
   // Without hints nothing is added.
   assert.ok(!(await labels(`struct s { rand int d; constraint { d == ‸; } }\n`)).some((l) => /^\d+$/.test(l)));
+});
+
+// ---------------------------------------------------------------- contexts from the first editor trial
+
+const PLAT = `
+package p_pkg {
+  function bit[8] p_fn(bit[8] v);
+  static const int P_MAX = 4;
+  struct p_s { int x; }
+  component p_c {
+    bit[8] cfg;
+    action p_a { }
+  }
+}
+buffer mem_b { rand bit[16] words; }
+resource chan_r { }
+typedef mem_b alias_b;
+typedef int my_int;
+component sub_c {
+  action use_a { input mem_b src; }
+}
+component pss_top {
+  pool mem_b bufs;
+  sub_c sub;
+  BODY
+  action fill_a {
+    output mem_b out;
+    lock chan_r ch;
+    rand bool on;
+    exec body {
+      EXEC
+    }
+  }
+  action copy_a { input mem_b src; output mem_b dst; }
+}
+`;
+const plat = (body: string, exec = '') => PLAT.replace('BODY', body).replace('EXEC', exec);
+
+test('import: the packages, then their members', async () => {
+  const pk = await labels({ 'a.pss': 'import ‸;\n', 'b.pss': PLAT.replace('BODY', '').replace('EXEC', '') }, { core: true });
+  for (const p of ['p_pkg', 'std_pkg', 'addr_reg_pkg']) assert.ok(pk.includes(p), pk.join(' '));
+  const m = await labels({ 'a.pss': 'import p_pkg::‸\n', 'b.pss': plat('') }, { core: true });
+  for (const x of ['p_fn', 'P_MAX', 'p_s', 'p_c']) assert.ok(m.includes(x), m.join(' '));
+});
+
+test('p:: and p::c:: at a statement start: functions, constants and fields as well as types', async () => {
+  const got = await labels(plat('', 'p_pkg::‸'));
+  for (const x of ['p_fn', 'P_MAX', 'p_s', 'p_c']) assert.ok(got.includes(x), got.join(' '));
+  const c = await labels(plat('', 'p_pkg::p_c::‸'));
+  for (const x of ['cfg', 'p_a']) assert.ok(c.includes(x), c.join(' '));
+});
+
+test('bind: pools after the keyword; then *, a list, instances and the matching action fields', async () => {
+  const head = await labels(plat('bind ‸'));
+  assert.deepEqual(head, ['bufs']);
+  const tail = await labels(plat('bind bufs ‸;'));
+  for (const x of ['*', '{ }', 'sub', 'fill_a.out', 'copy_a.src', 'copy_a.dst']) assert.ok(tail.includes(x), tail.join(' '));
+  assert.ok(!tail.includes('fill_a.ch'), 'a resource field does not bind a buffer pool: ' + tail.join(' '));
+});
+
+test('pool, input/output and lock offer only the kinds of type they take (through typedefs), and packages that have one', async () => {
+  const pool = await labels(plat('pool ‸'));
+  for (const x of ['mem_b', 'chan_r', 'alias_b']) assert.ok(pool.includes(x), pool.join(' '));
+  for (const x of ['my_int', 'p_s', 'p_pkg', 'sub_c']) assert.ok(!pool.includes(x), `${x}: ${pool.join(' ')}`);
+  const out = await labels(plat('action x_a { output ‸; }'), { core: true });
+  assert.deepEqual(out.filter((x) => !x.endsWith('_pkg') || x === 'p_pkg').sort(), ['alias_b', 'mem_b']);
+  const lock = await labels(plat('action x_a { lock ‸; }'));
+  assert.deepEqual(lock, ['chan_r']);
+});
+
+test('a call that is a whole statement ends with a semicolon; a call in an expression does not', async () => {
+  const s = await setup(plat('function void go(int n) { }', 'g‸'));
+  const item = s.engine.complete(s.file, s.offset).items.find((i) => i.label === 'go')!;
+  assert.equal(item.insertText, 'go(${1:n});$0');
+  const e = await setup(plat('function int twice(int n) { return n; }', 'int v = tw‸'));
+  assert.equal(e.engine.complete(e.file, e.offset).items.find((i) => i.label === 'twice')!.insertText, 'twice(${1:n})$0');
+});
+
+test('doc comments: commands after @, names after @param (a function\'s parameters, a type\'s fields)', async () => {
+  const cmds = await labels('/**\n * Fill.\n * @‸\n */\nfunction void f(int a, int b);\n');
+  for (const x of ['brief', 'param', 'return', 'range', 'default']) assert.ok(cmds.includes(x), cmds.join(' '));
+  assert.deepEqual(await labels('/**\n * Fill.\n * @param a first\n * @param ‸\n */\nfunction void f(int a, int b);\n'), ['b']);
+  assert.deepEqual(await labels('/**\n * A buffer.\n * @param ‸\n */\nbuffer mem_b { rand bit[16] words; bit[8] seed; }\n'), ['words', 'seed']);
+  assert.deepEqual(await labels('/**\n * Just prose ‸\n */\nfunction void f(int a);\n'), []);
+});
+
+test('completion items name their declaration, and resolve to its hover text', async () => {
+  const s = await setup(plat('', 'o‸'));
+  const item = s.engine.complete(s.file, s.offset).items.find((i) => i.label === 'out')!;
+  assert.ok(item.data);
+  const doc = s.engine.completionDoc(item.data!)!;
+  assert.match(doc, /output mem_b out/);
+  assert.match(doc, /in action fill_a/);
 });
