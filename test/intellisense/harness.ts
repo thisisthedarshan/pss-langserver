@@ -41,7 +41,7 @@ export interface Setup {
   offset: number;
 }
 
-export async function setup(files: Record<string, string> | string, opts: { core?: boolean } = {}): Promise<Setup> {
+export async function setup(files: Record<string, string> | string, opts: { core?: boolean; standardTokenTypes?: boolean } = {}): Promise<Setup> {
   const all = typeof files === 'string' ? { 'test.pss': files } : files;
   const parser = await getParser();
   const index = new ProjectIndex();
@@ -65,7 +65,7 @@ export async function setup(files: Record<string, string> | string, opts: { core
     }
   }
   const byId = new Map([...ids].map(([p, id]) => [id, texts.get(p)!]));
-  const engine = new Engine({ parser, index, typer, textOf: (f) => byId.get(f) });
+  const engine = new Engine({ parser, index, typer, textOf: (f) => byId.get(f), standardTokenTypes: opts.standardTokenTypes ?? false });
   return { engine, index, typer, ids, texts, file, offset };
 }
 

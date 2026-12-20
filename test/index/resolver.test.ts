@@ -860,3 +860,19 @@ struct s {
 }
 `,
   }));
+
+test('7.13, 15.2: the names of annotation parameters and covergroup port maps are fields of that annotation or covergroup', () =>
+  expectResolved({
+    'ann.pss': `
+const int text = 0;
+annotation note_a { string text /*#text*/; int level /*#level*/; }
+covergroup cg_c (int v /*#v*/) { cp : coverpoint v; }
+component c {
+  @note_a {.text /*=text*/ = "x", .level /*=level*/ = 2}
+  action a {
+    rand int count;
+    cg_c cov (.v /*=v*/ (count));
+  }
+}
+`,
+  }));

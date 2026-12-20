@@ -16,7 +16,7 @@
  */
 
 /*
- * The intellisense engine: completion, signature help and hover over the
+ * The intellisense engine: completion, signature help, hover and semantic tokens over the
  * project index, the resolver and the expression typer. It answers in
  * LSP-shaped objects with offsets (protocol.ts). It is not wired into the
  * server's providers yet.
@@ -33,7 +33,8 @@ import type { FileSummary } from '../walker/summary';
 import { Completer } from './completion';
 import { inCommentOrLiteral, withCursor, type Cursor } from './cursor';
 import { hoverAt } from './hover';
-import type { CompletionList, Hover, SignatureHelp } from './protocol';
+import type { CompletionList, Hover, SemanticTokens, SemanticTokensDelta, SemanticTokensLegend, SignatureHelp } from './protocol';
+import { SemanticTokensCache } from './semanticTokens';
 import { signatureAt } from './signature';
 
 export interface EngineOptions {
@@ -42,6 +43,8 @@ export interface EngineOptions {
   typer: Typer;
   /** The text the index holds for a file (open documents as edited); core library files need none. */
   textOf(file: FileId): string | undefined;
+  /** Semantic tokens with only the standard LSP types (for clients that know no others). */
+  standardTokenTypes?: boolean;
 }
 
 export class Engine {
@@ -53,6 +56,7 @@ export class Engine {
   private readonly docTables = new WeakMap<FileSummary, DocTable>();
   /** The request's cursor, while one runs: its file reads as the patched text. */
   private cursor: Cursor | undefined;
+  private readonly tokens: SemanticTokensCache;
 
   constructor(opts: EngineOptions) {
     this.parser = opts.parser;
@@ -60,6 +64,7 @@ export class Engine {
     this.typer = opts.typer;
     this.resolver = opts.typer.r;
     this.texts = opts.textOf;
+    this.tokens = new SemanticTokensCache(opts.standardTokenTypes ?? false);
   }
 
   /** The text of a file as the index holds it. */
@@ -108,6 +113,31 @@ export class Engine {
   /** Hover at an offset: the declaration, its type and value, and its documentation. */
   hover(file: FileId, offset: number): Hover | undefined {
     return hoverAt(this, file, offset);
+  }
+
+  /** The legend the semantic tokens are encoded with. */
+  semanticTokensLegend(): SemanticTokensLegend {
+    return this.tokens.legend();
+  }
+
+  /** The semantic tokens of a file. */
+  semanticTokens(file: FileId): SemanticTokens {
+    return this.tokens.full(this, file);
+  }
+
+  /** The semantic tokens of `[start, end)` of a file. */
+  semanticTokensRange(file: FileId, start: number, end: number): SemanticTokens {
+    return this.tokens.range(this, file, start, end);
+  }
+
+  /** The edits since the result `previousResultId`, or full tokens when that result is not the last one. */
+  semanticTokensDelta(file: FileId, previousResultId: string): SemanticTokens | SemanticTokensDelta {
+    return this.tokens.delta(this, file, previousResultId);
+  }
+
+  /** Forget what was sent for a closed file. */
+  closeFile(file: FileId): void {
+    this.tokens.drop(file);
   }
 
   private withCursor<T>(file: FileId, text: string, offset: number, fn: (c: Cursor) => T): T {

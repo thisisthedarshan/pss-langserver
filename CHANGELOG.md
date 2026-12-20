@@ -50,7 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Signature help shows the call's parameters with directions, defaults and varargs (`type... args`), the active argument, and the `@param` docs with their hints; it works on unclosed calls and built-in methods.
   - Hover shows the declaration as written, where it is declared, how many extensions a type has, and its doc comment, for references, declaration names, `@param` names in doc comments, built-in attributes and built-in methods.
 - `Resolver.visibleNames`: every name visible at a position with what it resolves to, matching `lookup` name for name.
-- `npm run test:intellisense`: tests of each completion context, signature help and hover, a run that requests all three at every fifth offset of the walker's golden files and the corpus without a throw or a change to the index, and a timing bound on a 3,000-line file (about 50 ms per completion).
+- Semantic tokens in the intellisense engine (full, range and delta), on top of the TextMate grammar: what each name resolves to and how it is used.
+  - Types: namespace (packages), component, action, monitor, struct, buffer, stream, state, resource, enum, enumMember, type (typedefs), covergroup, coverpoint, function, method (functions of a type), parameter, typeParameter, property (fields, handles, pools, flow and resource references), variable (locals, package constants), label, decorator (annotations). The PSS-specific types fall back to a standard type (component to class, buffer to struct, ...), and a legend of standard types only is available for clients that know no others.
+  - Modifiers: declaration, readonly (`const`, constant template parameters, the built-in attributes the tool sets), static, abstract, deprecated (`@deprecated` in the doc comment), modification (writes), defaultLibrary (the core library and built-in methods), and inactive: each line of a `compile if` branch whose condition folds to the other value is one `comment` token with that modifier.
+  - Columns are UTF-16 units; delta results are one edit on token boundaries.
+- The names of annotation parameters (`@note_a {.text = "x"}`, 7.13) and covergroup port maps (`cg_c cov (.v(x))`, 15.2) resolve to the fields of that annotation or the ports of that covergroup.
+- `npm run test:intellisense`: tests of each completion context, signature help, hover and semantic tokens, a run that requests all three at every fifth offset of the walker's golden files and the corpus without a throw or a change to the index, and a timing bound on a 3,000-line file (about 50 ms per completion).
 
 ### Deprecated
 

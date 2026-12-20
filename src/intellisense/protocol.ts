@@ -83,3 +83,24 @@ export interface Hover {
   /** Offsets of the word the hover is about. */
   range: { start: number; end: number };
 }
+
+export interface SemanticTokensLegend {
+  tokenTypes: string[];
+  tokenModifiers: string[];
+}
+
+export interface SemanticTokens {
+  resultId?: string;
+  data: number[];
+}
+
+export interface SemanticTokensEdit {
+  start: number;
+  deleteCount: number;
+  data?: number[];
+}
+
+export interface SemanticTokensDelta {
+  resultId: string;
+  edits: SemanticTokensEdit[];
+}

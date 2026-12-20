@@ -1069,6 +1069,10 @@ export class Resolver {
       const r = traversed.flatMap((t) => (isDecl(t) ? this.typeMember(t, name, from) : []));
       if (r.length || role === Role.INIT_FIELD) return r;
     }
+    if (role === Role.INIT_FIELD) {
+      const owner = this.initFieldOwner(file, row);
+      if (owner) return owner.flatMap((t) => this.typeMember(t, name, from));
+    }
     const expectedEnum = role === Role.READ && !(flags & RefFlag.NS) ? this.expectedEnum?.(file, row) : undefined;
     const found = this.lookup(from, name, { qualifier: !!(flags & RefFlag.NS), ...(expectedEnum ? { expectedEnum } : {}) });
     if (!found.length && flags & RefFlag.CONSTRAINT && !(flags & RefFlag.NS)) {
@@ -1125,6 +1129,27 @@ export class Resolver {
       break;
     }
     return targets.length ? targets : undefined;
+  }
+
+  /**
+   * For `.name` in an annotation's parameters (`@note_a {.text = "x"}`, 7.13)
+   * or a covergroup instance's port map (`cg_c inst (.v(x))`, 15.2): the
+   * annotation or covergroup type. Between that type and the field there are
+   * only earlier parameters and their values.
+   */
+  private initFieldOwner(file: FileId, row: number): DeclSym[] | undefined {
+    const refs = this.f(file).summary.refs;
+    const scope = refs.scope[row]!;
+    for (let i = row - 1; i >= 0; i--) {
+      if (refs.scope[i] !== scope) continue;
+      const role = refs.role[i]!;
+      if (role === Role.INIT_FIELD || role === Role.READ || role === Role.CALL || role === Role.STEP) continue;
+      const kind = role === Role.ANNOTATION ? 'annotation' : role === Role.TYPE ? 'covergroup' : undefined;
+      if (!kind) return undefined;
+      const owners = this.resolveRef(file, i).filter((t): t is DeclSym => isDecl(t) && this.decl(t).kind === kind);
+      return owners.length ? owners : undefined;
+    }
+    return undefined;
   }
 
   private traversed(file: FileId, row: number): Sym[] | undefined {
