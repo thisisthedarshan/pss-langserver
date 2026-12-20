@@ -31,6 +31,7 @@ import { isDecl, isPackage, symKey, type DeclSym, type FileId, type IndexedFile,
 import { TYPE_KINDS, type Resolver } from './resolver';
 import { lineCol, RefFlag, Role, type Decl, type Import } from '../walker/summary';
 import type { TypeProblemCode } from './typeChecks';
+import type { SemanticProblemCode } from './semanticChecks';
 
 export type IndexProblemCode =
   | 'import-order' | 'import-conflict' | 'import-duplicate' | 'import-unresolved'
@@ -45,7 +46,7 @@ export interface IndexProblem {
   end: number;
   /** LSP severities: 1 error, 2 warning, 3 information, 4 hint. */
   severity: 1 | 2 | 3 | 4;
-  code: IndexProblemCode | TypeProblemCode;
+  code: IndexProblemCode | TypeProblemCode | SemanticProblemCode;
   message: string;
 }
 

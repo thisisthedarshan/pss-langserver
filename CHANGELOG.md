@@ -56,6 +56,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Columns are UTF-16 units; delta results are one edit on token boundaries.
 - The names of annotation parameters (`@note_a {.text = "x"}`, 7.13) and covergroup port maps (`cg_c cov (.v(x))`, 15.2) resolve to the fields of that annotation or the ports of that covergroup.
 - `rand` on a component field (`component c { rand int x; }`) is reported with its cause instead of a bare syntax error: component fields are not random (LRM 9.1.4.1 a). The field is still declared.
+- Semantic checks (`src/index/semanticChecks.ts`), errors whose messages say what is wrong, the rule with its LRM clause, and how to fix it:
+  - writes to constants: `const` and `static const` fields, `const` parameters (20.2.3), enum items, template parameters, the index and iterator of `foreach` and `repeat` loops (20.7.6, 20.7.8), the elements of a constant struct or collection (7.1), and modifying methods such as `push_back` on a constant collection (7.9);
+  - writes to component data fields outside `exec init_down` and `init_up` (9.1.4.1 e), including through modifying collection methods, and writes to `mutable` component fields from target execs (9.1.6); writes in function bodies are left alone, since their callers decide;
+  - static component members reached through `comp` (9.1.4.1 f), and non-static component members used from a struct declared in the component (9.1.4.1 g);
+  - `mutable` on a component instance (9.1.6 b);
+  - exec kinds in types that do not have them (`pre_solve` in a component, `init_down` in an action, `body` outside an action), `header` and `declaration` execs written as procedural code (20.1.2), and target templates for solve execs (20.5);
+  - `solve` functions called from target execs and `target` functions (target templates included) from solve execs (20.2.1.3, 20.1.2).
+- The audit over the LRM examples now also expects the semantic errors the LRM marks in Examples 50 and 297, and one in Example 349, where a misplaced brace leaves `exec body` in the component.
 - `npm run test:intellisense`: tests of each completion context, signature help, hover and semantic tokens, a run that requests all three at every fifth offset of the walker's golden files and the corpus without a throw or a change to the index, and a timing bound on a 3,000-line file (about 50 ms per completion).
 
 ### Deprecated

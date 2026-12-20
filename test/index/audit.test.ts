@@ -16,7 +16,7 @@
  */
 
 /*
- * The resolver, the name checks and the type checks over real code: every grammar corpus case,
+ * The resolver, the name checks, the type checks and the semantic checks over real code: every grammar corpus case,
  * every LRM example and every lab (the last two only where present locally).
  * Nothing may throw, and the problems that are not about missing names must
  * be exactly the ones the LRM marks as errors in its own examples: anything
@@ -38,6 +38,7 @@ import { addCoreLibrary } from '../../src/index/coreLibrary';
 import { checkFile } from '../../src/index/checks';
 import { Typer } from '../../src/index/typer';
 import { checkTypes } from '../../src/index/typeChecks';
+import { checkSemantics } from '../../src/index/semanticChecks';
 
 /** Problems about names the fragment does not declare. */
 const MISSING = new Set(['unresolved-type', 'unresolved-value', 'import-unresolved', 'extension-unresolved', 'unresolved-name']);
@@ -66,7 +67,7 @@ async function audit(groups: Map<string, Input[]>): Promise<{ problems: string[]
       const s = index.file(id)!.summary;
       for (let k = 0; k < s.refs.length; k++) r.resolveRef(id, k);
       refs += s.refs.length;
-      for (const p of [...checkFile(r, id), ...checkTypes(typer, id)]) {
+      for (const p of [...checkFile(r, id), ...checkTypes(typer, id), ...checkSemantics(typer, id)]) {
         if (!MISSING.has(p.code) && !missingMember(p)) problems.push(`${input.name}:${lineCol(s, p.start).line + 1} ${p.code}`);
       }
     }
@@ -98,8 +99,13 @@ test('LRM examples (local): exactly the errors the LRM marks in its own examples
     'lrm/ex123.pss:6 label-conflict', // marked illegal there: a label named like a handle
     'lrm/ex260.pss:7 alias-conflict', // marked an error there: an alias named like a nested package
     'lrm/ex260.pss:9 alias-duplicate', // marked an error there: two aliases of one name in a scope
+    'lrm/ex297.pss:34 function-platform', // marked an error there: a target function called from post_solve
+    'lrm/ex297.pss:39 function-platform', // marked an error there: a solve function called from body
+    'lrm/ex297.pss:40 function-platform', // marked an error there: a function with a solve-only definition called from body
+    'lrm/ex349.pss:29 exec-kind', // a slip in the example: a brace closes the action before its exec body, leaving it in the component
     'lrm/ex350.pss:15 narrowing', // a warning: a bit[64] value passed for a bit[32] parameter
-  ]);
+    'lrm/ex050.pss:6 component-member-in-struct', // marked illegal there: a struct in a component reading a component field
+  ].sort());
 });
 
 test('labs (local): nothing is reported beyond missing names and one missing cast', { skip: labInputs().length === 0 && 'no labs found' }, async () => {
