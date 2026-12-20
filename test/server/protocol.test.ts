@@ -239,3 +239,34 @@ test('edits reparse incrementally: the old tree is reused, and the result matche
     await c.close();
   }
 });
+
+test('definition and references: locations in other files, including ones never opened', async () => {
+  const c = await startClient({ 'lib.pss': 'struct cfg_s { rand int n; }\n' });
+  try {
+    const uri = await c.open('use.pss', 'struct u_s { cfg_s c; constraint { c.n < 4; } }\n');
+    await c.waitDiagnostics(uri);
+    type Loc = { uri: string; range: { start: { line: number; character: number }; end: { line: number; character: number } } };
+    const def = (await c.rpc.sendRequest('textDocument/definition', { textDocument: { uri }, position: { line: 0, character: 37 } })) as Loc[];
+    assert.deepEqual(def, [{ uri: c.uri('lib.pss'), range: { start: { line: 0, character: 24 }, end: { line: 0, character: 25 } } }]);
+    const refs = (await c.rpc.sendRequest('textDocument/references', { textDocument: { uri }, position: { line: 0, character: 14 }, context: { includeDeclaration: true } })) as Loc[];
+    assert.deepEqual(refs.map((r) => [r.uri === c.uri('lib.pss') ? 'lib' : 'use', r.range.start.character]), [['lib', 7], ['use', 13]]);
+    // A name of the built-in core library has nowhere to go in the editor.
+    const core = await c.open('core.pss', 'import std_pkg::*;\n');
+    await c.waitDiagnostics(core);
+    assert.deepEqual(await c.rpc.sendRequest('textDocument/definition', { textDocument: { uri: core }, position: { line: 0, character: 9 } }), []);
+  } finally {
+    await c.close();
+  }
+});
+
+test('doxygen request: a template for the declaration on the one-based line the client sends', async () => {
+  const c = await startClient({});
+  try {
+    const uri = await c.open('t.pss', 'component top_c {\n  function int f(int x);\n}\n');
+    await c.waitDiagnostics(uri);
+    const r = (await c.rpc.sendRequest('dsp/RequestDoxygenGeneration', { line: '  function int f(int x);', lineNumber: 2, fileURI: uri })) as { keyword: string; content: string };
+    assert.deepEqual(r, { keyword: 'f', content: '/**\n * @brief f\n * @param x\n * @return\n */' });
+  } finally {
+    await c.close();
+  }
+});

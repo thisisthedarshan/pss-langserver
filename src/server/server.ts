@@ -31,6 +31,7 @@ import {
   type Diagnostic,
   type Hover,
   type SignatureHelp,
+  type Location,
   type SemanticTokens,
   type SemanticTokensDelta,
   type CompletionItem,
@@ -120,6 +121,9 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
         completionProvider: { triggerCharacters: ['.', ':', '(', ',', ' '] },
         signatureHelpProvider: { triggerCharacters: ['(', ','], retriggerCharacters: [')'] },
         semanticTokensProvider: { legend, range: true, full: { delta: true } },
+        definitionProvider: true,
+        declarationProvider: true,
+        referencesProvider: true,
         workspace: { workspaceFolders: { supported: true } },
       },
     };
@@ -199,6 +203,31 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     const file = await tokensOf(p.textDocument.uri);
     if (file === undefined) return { data: [] };
     return workspace.engine.semanticTokensRange(file, workspace.offsetAt(file, p.range.start), workspace.offsetAt(file, p.range.end));
+  });
+
+  /** Offsets in the index as LSP locations; files without a URI (the built-in core library) are left out. */
+  const locations = (locs: { file: FileId; start: number; end: number }[]): Location[] =>
+    locs.flatMap((l) => {
+      const uri = workspace.uriOf(l.file);
+      return uri ? [{ uri, range: workspace.rangeOf(l.file, l.start, l.end) }] : [];
+    });
+  const definition = async (p: { textDocument: { uri: string }; position: Position }): Promise<Location[]> => {
+    const where = await at(p.textDocument.uri, p.position);
+    return where ? locations(workspace.engine.definition(where.file, where.offset)) : [];
+  };
+  connection.onDefinition(definition);
+  // PSS has no separate declarations, but for forward action declarations, which resolve to the action.
+  connection.onDeclaration(definition);
+  connection.onReferences(async (p): Promise<Location[]> => {
+    const where = await at(p.textDocument.uri, p.position);
+    return where ? locations(workspace.engine.references(where.file, where.offset, p.context.includeDeclaration)) : [];
+  });
+
+  // The client's "generate doxygen comment" command: `lineNumber` is one-based, and the comment goes above that line.
+  connection.onRequest('dsp/RequestDoxygenGeneration', async (p: { line: string; lineNumber: number; fileURI: string }) => {
+    await workspace.ready;
+    const file = workspace.fileOf(p.fileURI);
+    return file === undefined ? { keyword: '', content: '' } : workspace.engine.docTemplate(file, p.lineNumber - 1);
   });
 
   documents.listen(connection);

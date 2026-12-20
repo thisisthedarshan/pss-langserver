@@ -15,53 +15,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import {
-  createConnection,
-  TextDocuments,
-  ProposedFeatures,
-  InitializeParams,
-  DidChangeConfigurationNotification,
-  CompletionItem,
-  TextDocumentPositionParams,
-  TextDocumentSyncKind,
-  InitializeResult,
-  TextEdit,
-  Connection,
-  DidChangeConfigurationParams,
-  ParameterInformation,
-  SignatureInformation,
-  SignatureHelpParams,
-  SignatureHelp,
-  SemanticTokensParams,
-  DefinitionParams,
-  Definition,
-  SemanticTokens,
-  HoverParams,
-  Hover,
-  DeclarationParams,
-  Declaration,
-  ReferenceParams,
-  Location,
-} from 'vscode-languageserver/node';
+/*
+ * The executable: creates the connection and starts the server
+ * (src/server/server.ts). Formatting, which works on the text alone, and its
+ * settings stay here.
+ */
 
 import {
-  TextDocument
-} from 'vscode-languageserver-textdocument';
-import { formatDocument } from './providers/formattingProvider';
-import { builtInSignatures } from './definitions/builtinFunctions';
-import { DoxygenGenerationRequest, DoxygenGenerationResponse, objType, PSS_Config, RequestDoxygenGeneration, semanticTokensLegend } from './definitions/dataTypes';
-import { version } from './version';
-import * as path from 'path';
+  createConnection,
+  ProposedFeatures,
+  DidChangeConfigurationNotification,
+  TextEdit,
+  type Connection,
+  type DidChangeConfigurationParams,
+  type InitializeParams,
+} from 'vscode-languageserver/node';
 import { fileURLToPath } from 'url';
-import { buildASTForFiles, notify, spawnProcessor } from './helpers';
-import { buildMarkdownComment, fullRange, getNodeFromNameArray, scanDirectory, updateAST, updateASTMeta, updateASTNew, updateASTNewMeta } from './parser/helpers';
-import { getGoToDefinitionAdvanced, getReferencesAdvanced } from './providers/gotoProvider';
-import { FunctionNode, PSSLangObjects } from './definitions/dataStructures';
-import debounce from 'lodash.debounce';
-import { keywords } from './definitions/keywords';
-import { createCommentsFromNode } from './providers/objectCommentsProvider';
+import { formatDocument } from './providers/formattingProvider';
+import { PSS_Config } from './definitions/dataTypes';
+import { version } from './version';
+import { notify } from './helpers';
 import { startServer } from './server/server';
-const fs = require('fs-extra')
 
 /* To make the process act like an actual executable */
 const args = process.argv.slice(2);
@@ -74,52 +48,23 @@ if (args.includes('--version') || args.includes('-v')) {
 /* Support all connection types - ipc, stdio, tcp */
 const connection = createConnection(ProposedFeatures.all);
 
-/* Boolean to track the first scan of files. */
-var isFirst = true; /* To check if an ast has already been built or not */
-
-/* Caches */
-var fileWiseAST: { [fileURI: string]: PSSLangObjects[] } = {}; /* Maybe use it later? */
-var pssAST: PSSLangObjects[] = [];
-
-/* Caches for built-in objects - like keywords and functions */
-
 let hasConfigurationCapability = false;
-let hasWorkspaceFolderCapability = true;
-let hasDiagnosticRelatedInformationCapability = false;
 
-/* The new server: documents, the workspace index and diagnostics. Older features are still served below. */
 const { documents } = startServer(connection, {
   extraCapabilities: {
     documentFormattingProvider: true,
-    definitionProvider: true,
-    declarationProvider: true,
-    referencesProvider: true,
   },
   onInitialize: (params: InitializeParams) => {
-    const capabilities = params.capabilities;
-    hasConfigurationCapability = !!(capabilities.workspace && !!capabilities.workspace.configuration);
-    hasWorkspaceFolderCapability = !!(capabilities.workspace && !!capabilities.workspace.workspaceFolders);
+    hasConfigurationCapability = !!params.capabilities.workspace?.configuration;
   },
-  onInitialized: () => onInitialized(),
+  onInitialized: () => {
+    if (hasConfigurationCapability) {
+      // Register for all configuration changes.
+      void connection.client.register(DidChangeConfigurationNotification.type, undefined);
+    }
+    notify(connection, "PSS Language Server Started :D");
+  },
 });
-
-/* Completed initialization */
-function onInitialized(): void {
-  if (hasConfigurationCapability) {
-    // Register for all configuration changes.
-    connection.client.register(DidChangeConfigurationNotification.type, undefined);
-  }
-  if (hasWorkspaceFolderCapability) {
-    connection.workspace.onDidChangeWorkspaceFolders(_event => {
-      connection.console.log('Workspace folder change event received.');
-    });
-  }
-
-  /* Build Caches for hover and auto-completions to speed-up the delivery */
-
-  notify(connection, "PSS Language Server Started :D");
-
-}
 
 /* Default settings - in case config not supported */
 const defaultSettings: PSS_Config = { tabspaces: 4, fileAuthor: "", formatPatterns: ["=", "//"], autoFormatHeader: false, wrapAt: 0 };
@@ -134,11 +79,7 @@ connection.onDidChangeConfiguration((change: DidChangeConfigurationParams) => {
   if (!hasConfigurationCapability) {
     globalSettings = change.settings.PSS || defaultSettings;
   }
-  /*connection.languages.diagnostics.refresh();*/
 });
-
-/* For future use - with diagnostics */
-/*connection.sendDiagnostics({ uri: "", diagnostics: [] });*/
 
 function getSettings(connection: Connection, resource: string): Thenable<PSS_Config> {
   if (!hasConfigurationCapability) {
@@ -177,75 +118,9 @@ documents.onDidClose(e => {
   documentSettings.delete(e.document.uri);
 });
 
-documents.onDidOpen((params) => {
-  if (isFirst) {
-    const file = params.document.uri;
-    const pssFiles: string[] = [];
-
-    try {
-      const filePath = fileURLToPath(file);
-      const folderPath = path.dirname(filePath);
-      notify(connection, `Scanning local folder for pss files`);
-      scanDirectory(folderPath, pssFiles);
-      pssFiles.forEach(file => {
-        const content: string = fs.readFileSync(file, 'utf8');
-        const fileURI: string = encodeURI("file://" + file);
-        spawnProcessor(content, fileURI, callbackForWorker);
-      });
-      isFirst = false;
-    }
-    catch (e) {
-      console.error(`Error parsing URI ${file}: ${e}`);
-    }
-  }
-});
-
-const callbackForWorker = (results: { result: PSSLangObjects[]; uri: string; }): void => {
-  var result = results.result;
-  var uri = results.uri;
-  if (result.length > 0) {
-    fileWiseAST[uri] = result;
-    pssAST = [];
-    Object.entries(fileWiseAST).forEach(([uri, ast]) => {
-      pssAST = [...pssAST, ...ast];
-    });
-  }
-}
-
-/* Handle updating AST using debounce logic - for on Change */
-const debouncedASTBuilder = debounce((uri: string, content: string) => {
-  if (content.length === 0) {
-    return;
-  }
-}, 3600);
-
-const saveDebouncer = debounce((uri: string, content: string): void => {
-  if (content.length === 0) {
-    return;
-  }
-  spawnProcessor(content, uri, callbackForWorker);
-}, 9000); /* Once every 9 seconds */
-
-/* Event when a document is changed or first opened */
-documents.onDidChangeContent(change => {
-  /* New function */
-  debouncedASTBuilder(change.document.uri.toString(), change.document.getText().toString());
-});
-
-/* Refresh semantic tokens on document saves */
-documents.onDidSave(save => {
-  connection.languages.semanticTokens.refresh();
-  saveDebouncer(save.document.uri, save.document.getText() || "");
-});
-
-/* See if monitored files have changed */
-connection.onDidChangeWatchedFiles(_change => {
-  connection.console.log('We received a file change event');
-});
-
 /* Provide formatting */
-connection.onDocumentFormatting((params, tokens) => {
-  const { textDocument, options } = params;
+connection.onDocumentFormatting((params) => {
+  const { textDocument } = params;
 
   const sourceDocument = documents.get(textDocument.uri);
   if (!sourceDocument) { return []; } /* File doesn't exist */
@@ -259,77 +134,9 @@ connection.onDocumentFormatting((params, tokens) => {
   /* Get settings for author name and tabspaces and return formatted text */
   return getSettings(connection, sourceDocument.uri).then((settings) => {
     const formattedText = formatDocument(filePath, documentContents, settings.tabspaces, settings.fileAuthor, settings.formatPatterns, settings.autoFormatHeader, (typeof settings.wrapAt === 'number') ? settings.wrapAt : 0);
-    return [TextEdit.replace(fullRange(sourceDocument), formattedText)];
+    const whole = { start: sourceDocument.positionAt(0), end: sourceDocument.positionAt(documentContents.length) };
+    return [TextEdit.replace(whole, formattedText)];
   });
-});
-
-/* Provide go-to definitions functionality */
-connection.onDefinition((params: DefinitionParams): Definition | null => {
-  const { textDocument, position } = params;
-  const doc = documents.get(textDocument.uri);
-  if (!doc) { return null }
-  const content = doc.getText()
-  const offset = doc.offsetAt(position);
-  // const loc = getGoToDefinition(content, offset, globalAST);
-  const loc = getGoToDefinitionAdvanced(content, offset, pssAST);
-  return loc;
-}
-);
-
-/* Provide go-to declarations functionality */
-connection.onDeclaration((params: DeclarationParams): Declaration | null | undefined => {
-  const { textDocument, position } = params;
-  const doc = documents.get(textDocument.uri);
-  if (!doc) { return null }
-  const content = doc.getText()
-  const offset = doc.offsetAt(position);
-  const loc = getReferencesAdvanced(content, offset, pssAST);
-  return loc;
-});
-
-connection.onReferences((params: ReferenceParams): Location[] | null | undefined => {
-  const { textDocument, position } = params;
-  const doc = documents.get(textDocument.uri);
-  if (!doc) { return null }
-  const content = doc.getText()
-  const offset = doc.offsetAt(position);
-  const loc = getReferencesAdvanced(content, offset, pssAST);
-  return loc;
-});
-
-/* Handle custom requests */
-
-/* This request is for server to create doxygen comments when requested by server */
-
-connection.onRequest(RequestDoxygenGeneration, async (params: DoxygenGenerationRequest) => {
-  const { line, lineNumber, fileURI } = params;
-
-  let response: DoxygenGenerationResponse = {
-    content: '',
-    keyword: ''
-  };
-
-  const trimmedLine = line.trim();
-  const words = trimmedLine.split(/\s+/);
-
-  for (const word of words) {
-    const trimmedWord = word.trim();
-    // Split identifiers with dots and process each part
-    const identifiers = trimmedWord.split('.').filter(id => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(id));
-
-    for (const identifier of identifiers) {
-      if (!(identifier in keywords.list) && !(identifier in builtInSignatures)) {
-        const objNode = getNodeFromNameArray(pssAST, identifier);
-        if (objNode) {
-          response.keyword = objNode.name;
-          response.content = createCommentsFromNode(objNode);
-          return response;
-        }
-      }
-    }
-  }
-
-  return response;
 });
 
 /* Start listening */

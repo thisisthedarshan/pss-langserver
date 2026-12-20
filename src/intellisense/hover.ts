@@ -27,10 +27,10 @@
 import { isBuiltin, isDecl, isPackage, type DeclSym, type FileId, type Sym } from '../index/projectIndex';
 import { TYPE_KINDS } from '../index/resolver';
 import { builtinMethod, deref, typeName, type Ty } from '../index/types';
-import { docHitAt } from '../walker/docTable';
 import { declMarkdown, paramMarkdown } from '../walker/docRender';
 import { Mod, RefFlag, type Decl } from '../walker/summary';
 import type { Engine } from './engine';
+import { symbolAt } from './navigation';
 import type { Hover } from './protocol';
 import { paramsText } from './signature';
 
@@ -55,50 +55,25 @@ const KIND_WORD: Partial<Record<Decl['kind'], string>> = {
 };
 
 export function hoverAt(e: Engine, file: FileId, offset: number): Hover | undefined {
-  const f = e.index.file(file);
-  if (!f) return undefined;
-  const s = f.summary;
+  const at = symbolAt(e, file, offset);
+  if (!at) return undefined;
+  if (at.syms[0]) return render(e, at.syms[0], at.range);
+  // A built-in method of a string or collection.
+  const i = at.ref;
+  const s = e.index.file(file)!.summary;
   const refs = s.refs;
-  // A name inside a doc comment.
-  const table = e.docTable(file);
-  const hit = table ? docHitAt(table, s, offset) : undefined;
-  if (hit) {
-    const range = { start: hit.start, end: hit.end };
-    if (hit.decl >= 0) return render(e, { file, row: hit.decl }, range);
-    const syms = e.resolver.lookup({ file, scope: hit.scope, offset: hit.start }, hit.name);
-    return syms[0] ? render(e, syms[0], range) : undefined;
+  if (i === undefined || refs.head[i] === i || refs.flags[i - 1]! & RefFlag.NS) return undefined;
+  const prev = e.resolver.resolveRef(file, i - 1)[0];
+  if (!prev) return undefined;
+  let t = e.typer.tyOfSym(prev);
+  if (refs.flags[i - 1]! & RefFlag.INDEXED) {
+    const d = deref(t);
+    t = d.k === 'collection' ? d.elem : t;
   }
-  // A reference.
-  for (let i = 0; i < refs.length; i++) {
-    if (refs.start[i]! > offset) break;
-    if (offset > refs.end[i]!) continue;
-    const range = { start: refs.start[i]!, end: refs.end[i]! };
-    const syms = e.resolver.resolveRef(file, i);
-    if (syms[0]) return render(e, syms[0], range);
-    // A built-in method of a string or collection.
-    if (refs.head[i] !== i && !(refs.flags[i - 1]! & RefFlag.NS)) {
-      const prev = e.resolver.resolveRef(file, i - 1)[0];
-      if (prev) {
-        let t = e.typer.tyOfSym(prev);
-        if (refs.flags[i - 1]! & RefFlag.INDEXED) {
-          const d = deref(t);
-          t = d.k === 'collection' ? d.elem : t;
-        }
-        const m = builtinMethod(deref(t), s.strings[refs.name[i]!]!);
-        if (m) {
-          const sig = `${m.name}(${m.params.map((p) => `${ty(e, p.type)} ${p.name}`).join(', ')}): ${ty(e, m.returns)}`;
-          return { contents: { kind: 'markdown', value: `\`\`\`pss\n${sig}\n\`\`\`\n\n${m.doc} (LRM ${m.clause})` }, range };
-        }
-      }
-    }
-    return undefined;
-  }
-  // A declaration's name.
-  for (let row = 0; row < s.decls.length; row++) {
-    const d = s.decls[row]!;
-    if (d.nameStart <= offset && offset <= d.nameEnd && d.nameEnd > d.nameStart) return render(e, { file, row }, { start: d.nameStart, end: d.nameEnd });
-  }
-  return undefined;
+  const m = builtinMethod(deref(t), s.strings[refs.name[i]!]!);
+  if (!m) return undefined;
+  const sig = `${m.name}(${m.params.map((p) => `${ty(e, p.type)} ${p.name}`).join(', ')}): ${ty(e, m.returns)}`;
+  return { contents: { kind: 'markdown', value: `\`\`\`pss\n${sig}\n\`\`\`\n\n${m.doc} (LRM ${m.clause})` }, range: at.range };
 }
 
 function ty(e: Engine, t: Ty): string {

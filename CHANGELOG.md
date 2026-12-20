@@ -75,9 +75,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Semantic tokens come from the new engine, for full files, ranges and deltas. The legend has the PSS types (component, action, buffer, ...); a client that lists only the standard LSP types gets those instead (component as class, buffer as struct, ...), unless it sends the initialization option `semanticTokenTypes: "pss"`. When a change alters declarations other files see, the client is asked to refresh its tokens. The ANTLR token provider and its definitions are removed.
 - Open documents are reparsed incrementally: the change since the last parse (`diffEdit`, one edit spanning all of the client's changes) is applied to the old tree, and Tree-sitter reuses everything outside it. On a 200 KB file a reparse takes about 3 ms instead of 31 ms. A test applies random edits to every corpus, LRM and lab input and checks that each incremental tree equals a full parse.
 - Semantic token modifiers for PSS: `random` on `rand` fields, and the kind of type a field, handle, variable or parameter holds: `enumTyped`, `structTyped`, `componentTyped`, `actionTyped`, `flowObjectTyped` (buffer, stream, state), `resourceTyped`, `collectionTyped`. They are on declarations and on every reference, so a theme can colour `property.enumTyped` or `*.random` on their own.
+- Go to definition, declaration and find references come from the new index: across every file of the workspace, opened or not; a package goes to each of its `package` statements; references include writes, uses through `extend`, inheritance and template arguments, and a parameter's names in its doc comment. Names of the built-in core library and built-in attributes have no location. The ANTLR goto provider is removed.
+- The "generate doxygen comment" request (`dsp/RequestDoxygenGeneration`) uses the new index: for the declaration on the requested line it returns a template with `@brief`, `@tparam`, `@param` and `@return` as the doc reader parses them. The ANTLR comment generator is removed.
+- The server no longer runs the ANTLR parser at all: the worker that parsed every file of the folder on open and save is gone, and `src/pss-langserver.ts` only starts the server and serves formatting.
 ### Deprecated
 
 - The ANTLR grammar (`src/grammar/antlr/`), its generated parser (`src/grammar/pss*.ts`, `src/grammar/doxygen*.ts`) and the parser built on it (`src/parser/`). They are replaced by the Tree-sitter grammar and the walkers, and kept as a reference until the language server has moved over.
+
+### Fixed
+
+- A client that cannot show the startup message no longer brings the server down: the rejected `window/showMessageRequest` was unhandled.
+- Watched-file changes reach the index: the entry file registered a second handler for them that replaced the server's.
 
 ## [0.4.2] - 2025-05-14
 
