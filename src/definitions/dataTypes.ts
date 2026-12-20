@@ -16,14 +16,6 @@
  */
 import { integer, RequestType, SemanticTokenModifiers, SemanticTokensLegend, SemanticTokenTypes } from "vscode-languageserver";
 
-/* The tool spec config */
-export interface PSS_Config {
-  tabspaces: number,
-  fileAuthor: string,
-  formatPatterns: string[],
-  autoFormatHeader: boolean,
-  wrapAt: number | null;
-}
 
 /* This enum defines the types of objects our AST has */
 export enum objType {

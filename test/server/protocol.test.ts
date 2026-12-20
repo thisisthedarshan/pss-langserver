@@ -319,3 +319,23 @@ test('doc hints: a constant outside a parameter hint in another file is a warnin
     await c.close();
   }
 });
+
+test('formatting: one edit with the formatted text; settings pushed by the client apply; error lines stay', async () => {
+  const c = await startClient({});
+  try {
+    const text = 'component c\n{\nint a=1;\nint long_b=2;\n  rand  int  = ;\n}\n';
+    const uri = await c.open('f.pss', text);
+    const apply = (edits: { range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }[]): string => {
+      const at = (p: { line: number; character: number }): number => text.split('\n').slice(0, p.line).join('\n').length + (p.line ? 1 : 0) + p.character;
+      assert.equal(edits.length, 1);
+      return text.slice(0, at(edits[0].range.start)) + edits[0].newText + text.slice(at(edits[0].range.end));
+    };
+    const edits = await c.rpc.sendRequest('textDocument/formatting', { textDocument: { uri }, options: { tabSize: 4, insertSpaces: true } });
+    assert.equal(apply(edits as never), 'component c {\n    int a      = 1;\n    int long_b = 2;\n  rand  int  = ;\n}\n');
+    await c.rpc.sendNotification('workspace/didChangeConfiguration', { settings: { PSS: { tabspaces: 2, formatPatterns: [] } } });
+    const edits2 = await c.rpc.sendRequest('textDocument/formatting', { textDocument: { uri }, options: { tabSize: 4, insertSpaces: true } });
+    assert.equal(apply(edits2 as never), 'component c {\n  int a = 1;\n  int long_b = 2;\n  rand  int  = ;\n}\n');
+  } finally {
+    await c.close();
+  }
+});

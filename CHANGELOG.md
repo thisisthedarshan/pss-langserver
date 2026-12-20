@@ -110,6 +110,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keyword hover is laid out like a declaration's: the syntax as PSS, what kind of keyword it is, what it does, an example for statements and common declarations, and the LRM clause.
 - Number hover: past 32 bits the binary rows are a table (bit range, then 16 bits) instead of a code block, so the bits can carry links.
 - Package hover: the core library packages (`std_pkg`, `executor_pkg`, `addr_reg_pkg`, `sync_pkg`) say what they are for, list what they hold by group, how to import them and where the LRM describes them; every package shows how many types, functions and constants it has.
+- Document formatting uses the new formatter and lives with the other LSP features (`src/server/formatting.ts`). It answers with one edit covering only the changed span, so the cursor and folds outside it stay put, reads the whole `PSS` settings section (with the new `PSS.alignScope`), and returns no edit when the formatter refuses, logging why. The file header feature moved to `src/format/header.ts` unchanged.
+
+### Removed
+
+- The old regex formatter (`src/providers/formattingProvider.ts`, `formattingHelper.ts`), which rewrote commas, semicolons and braces inside strings and triple-quoted code, reflowed comments and aligned `=` inside `<=` and `==`, and the unused `PSS_Config` type.
 
 ### Fixed
 

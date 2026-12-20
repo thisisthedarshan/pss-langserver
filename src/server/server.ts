@@ -44,6 +44,7 @@ import {
   type Range,
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
+import { Formatting } from './formatting';
 import { fileURLToPath } from 'url';
 import { Workspace, type Position } from './workspace';
 import type { BitLink } from '../intellisense/protocol';
@@ -86,6 +87,8 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     },
   });
 
+  const formatting = new Formatting(connection, documents, workspace);
+
   const publish = (): void => {
     flush = undefined;
     // Names in open files may now resolve to other kinds: ask for their tokens again.
@@ -116,6 +119,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     tokenRefresh = params.capabilities.workspace?.semanticTokens?.refreshSupport ?? false;
     workspace.standardTokenTypes = useStandardTokenTypes(params);
     bitEdits = bitEditOption(params);
+    formatting.initialize(params);
     opts.onInitialize?.(params);
     const legend = semanticTokensLegend(workspace.standardTokenTypes);
     workspace.start(folders).catch((e: Error) => connection.console.error(`indexing failed: ${e.stack}`));
@@ -129,6 +133,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
         semanticTokensProvider: { legend, range: true, full: { delta: true } },
         definitionProvider: true,
         declarationProvider: true,
+        documentFormattingProvider: true,
         referencesProvider: true,
         workspace: { workspaceFolders: { supported: true } },
       },
@@ -137,6 +142,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
 
   connection.onInitialized(() => {
     if (watchDynamic) void connection.client.register(DidChangeWatchedFilesNotification.type, { watchers: [{ globPattern: '**/*.{pss,f,psf}' }] });
+    formatting.initialized();
     opts.onInitialized?.();
   });
 
