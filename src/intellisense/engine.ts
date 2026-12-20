@@ -49,6 +49,8 @@ export interface EngineOptions {
   textOf(file: FileId): string | undefined;
   /** Semantic tokens with only the standard LSP types (for clients that know no others). */
   standardTokenTypes?: boolean;
+  /** Send keywords, literals, operators and comments as semantic tokens too. */
+  lexicalTokens?: boolean;
 }
 
 export class Engine {
@@ -68,7 +70,7 @@ export class Engine {
     this.typer = opts.typer;
     this.resolver = opts.typer.r;
     this.texts = opts.textOf;
-    this.tokens = new SemanticTokensCache(opts.standardTokenTypes ?? false);
+    this.tokens = new SemanticTokensCache(opts.standardTokenTypes ?? false, opts.lexicalTokens ?? false);
   }
 
   /** The text of a file as the index holds it. */

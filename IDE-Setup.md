@@ -87,6 +87,7 @@ Tested with Vim 9.1 and [vim-lsp](https://github.com/prabirshrestha/vim-lsp): di
            \ 'cmd': {server_info -> ['pss-langserver', '--stdio']},
            \ 'root_uri': {server_info -> lsp#utils#path_to_uri(PssRoot())},
            \ 'allowlist': ['pss'],
+           \ 'initialization_options': {'lexicalTokens': v:true},
            \ 'workspace_config': {'PSS': {
            \   'tabspaces': 4,
            \   'formatPatterns': ['=', '//'],
@@ -119,7 +120,7 @@ Tested with Vim 9.1 and [vim-lsp](https://github.com/prabirshrestha/vim-lsp): di
 - The settings go under `workspace_config` as one `PSS` dictionary, with the setting names of the VS Code extension without `PSS.`: `tabspaces`, `formatPatterns`, `alignScope` (`chunk` or `global`), `wrapAt` (`0`: never wrap), `autoFormatHeader`, `fileAuthor`, and `primaryFileList`. The server reads them when it starts; restart it (`:LspStopServer`, then reopen the file) after changing them.
 - The root decides which files are indexed. With several file lists in the root, each is a project of its own; set `primaryFileList` (relative to the root, or absolute) to make one of them the project. `:echo lsp#send_request('pss', {'method': 'pss/fileLists', 'params': {}, 'on_notification': {d -> execute('echomsg string(d.response.result)', '')}})` shows the lists the server found.
 - Environment variables in file lists (`$LAB_DIR/top.f`) come from the environment Vim was started in.
-- Semantic highlighting colours names (types, fields, functions, enum items) through the `LspSemantic*` highlight groups. Vim has no PSS syntax file, so keywords, strings and comments are not coloured unless you add one.
+- All highlighting comes from the server. `lexicalTokens` asks it to send keywords, strings, numbers, operators and comments as semantic tokens too, on top of the names (types, fields, functions, enum items), so no PSS syntax file is needed. vim-lsp colours them through the `LspSemantic*` highlight groups (`LspSemanticKeyword`, `LspSemanticString`, `LspSemanticDeclarationClass`, ...), linked to the usual groups; relink any of them to change a colour, for example `highlight link LspSemanticKeyword Keyword`. The option works the same in any editor that has no PSS grammar of its own.
 - To format on save: `autocmd BufWritePre *.pss LspDocumentFormatSync`.
 - Problems: `let g:lsp_log_file = expand('~/vim-lsp.log')` logs every message between Vim and the server.
 

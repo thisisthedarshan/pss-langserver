@@ -119,6 +119,7 @@ export class Workspace {
   reparses = 0;
   /** Semantic tokens in the standard LSP types only; set before start. */
   standardTokenTypes = false;
+  lexicalTokens = false;
 
   constructor(private readonly opts: WorkspaceOptions = {}) {}
 
@@ -135,7 +136,7 @@ export class Workspace {
   private async load(folders: string[]): Promise<void> {
     this.parser = await loadPssParser(this.opts.wasmPath);
     this.typer = new Typer(new Resolver(this.index));
-    this.engine = new Engine({ parser: this.parser, index: this.index, typer: this.typer, textOf: (f) => this.textOf(f), standardTokenTypes: this.standardTokenTypes });
+    this.engine = new Engine({ parser: this.parser, index: this.index, typer: this.typer, textOf: (f) => this.textOf(f), standardTokenTypes: this.standardTokenTypes, lexicalTokens: this.lexicalTokens });
     addCoreLibrary(this.index, this.parser);
     for (const f of folders) this.roots.push(realPath(f));
     const files: string[] = [];

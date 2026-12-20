@@ -301,3 +301,15 @@ test('modifiers: comp is a component handle', async () => {
   const got = await described('component c_c { action a_a { exec post_solve { int x = comp.k; } } int k; }\n');
   has(got, 'comp variable readonly,defaultLibrary,componentTyped');
 });
+
+test('lexical tokens: keywords, literals, operators and comments, one per line, only when asked for', async () => {
+  const src = 'struct s {\n  // note\n  rand bit[8] n = 8\'hF0; ///< doc\n  string t = """a\n  b""";\n  constraint { n > 2; }\n}\n';
+  const s = await setup({ 'test.pss': src });
+  const file = s.ids.get('test.pss')!;
+  const words = (lexical: boolean) => semanticTokens(s.engine, file, 0, Infinity, lexical).map((t) => `${src.slice(t.start, t.end)} ${t.type}`);
+  assert.ok(!words(false).some((w) => /keyword|string|number|operator/.test(w)), 'names only by default');
+  const got = words(true);
+  has(got, 'struct keyword', '// note comment', 'rand keyword', 'bit keyword', "8'hF0 number", '///< doc comment', 'string keyword',
+    '""" string', 'a string', 'b string', '= operator', 'constraint keyword', '> operator', '2 number', 'n property', 's struct');
+  assert.ok(!got.some((w) => /^[{}();,[\]] /.test(w)), 'no punctuation: ' + got.join(' | '));
+});

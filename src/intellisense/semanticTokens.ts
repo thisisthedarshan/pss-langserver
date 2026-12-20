@@ -42,6 +42,8 @@ export const TOKEN_TYPES = [
   'namespace', 'component', 'action', 'monitor', 'struct', 'buffer', 'stream', 'state', 'resource',
   'enum', 'enumMember', 'type', 'class', 'covergroup', 'coverpoint', 'function', 'method',
   'parameter', 'typeParameter', 'property', 'variable', 'label', 'decorator', 'comment',
+  // Lexical tokens, sent only to clients that ask (`lexicalTokens`): they have no grammar of their own.
+  'keyword', 'string', 'number', 'operator',
 ] as const;
 export type TokenType = (typeof TOKEN_TYPES)[number];
 
@@ -153,8 +155,28 @@ export function semanticTokensLegend(standardTypes = false): SemanticTokensLegen
 }
 
 /** The tokens of a file (or of `[start, end)` of it): sorted, single-line and not overlapping. */
-export function semanticTokens(e: Engine, file: FileId, start = 0, end = Infinity): SemanticToken[] {
-  return new Tokenizer(e, file).run(start, end);
+export function semanticTokens(e: Engine, file: FileId, start = 0, end = Infinity, lexical = false): SemanticToken[] {
+  return new Tokenizer(e, file, lexical).run(start, end);
+}
+
+const LITERALS: Partial<Record<string, TokenType>> = {
+  comment: 'comment',
+  quoted_string: 'string',
+  template_text: 'string',
+  '"""': 'string',
+  integer_number: 'number',
+  based_number: 'number',
+  floating_point_number: 'number',
+};
+const PUNCTUATION = new Set(['{', '}', '(', ')', '[', ']', ';', ',', '.', ':', '::']);
+
+/** The lexical token of a node of the parse tree, if it is a whole one. */
+function lexicalType(n: Node): TokenType | undefined {
+  const t = LITERALS[n.type];
+  if (t) return t;
+  if (n.isNamed || n.childCount > 0) return undefined;
+  if (/^[A-Za-z_]\w*$/.test(n.type)) return 'keyword';
+  return PUNCTUATION.has(n.type) ? undefined : 'operator';
 }
 
 class Tokenizer {
@@ -166,6 +188,7 @@ class Tokenizer {
   constructor(
     private readonly e: Engine,
     private readonly file: FileId,
+    private readonly lexical = false,
   ) {
     this.s = e.index.file(file)!.summary;
   }
@@ -197,7 +220,8 @@ class Tokenizer {
       const t = this.refToken(i);
       if (t) this.out.push({ start: a, end: b, ...t });
     }
-    for (const [a, b] of inactive) this.lineTokens(Math.max(a, from), Math.min(b, to));
+    for (const [a, b] of inactive) this.lineTokens(Math.max(a, from), Math.min(b, to), 'comment', MOD_BIT.inactive);
+    if (this.lexical) this.lexicalTokens(from, to, isInactive);
     this.out.sort((x, y) => x.start - y.start || y.end - x.end);
     // Declarations and references can share a name (`extend` heads, object binds): the first wins.
     const kept: SemanticToken[] = [];
@@ -317,8 +341,21 @@ class Tokenizer {
     return kept;
   }
 
-  /** One `comment` token per line of an inactive range, without the indentation. */
-  private lineTokens(a: number, b: number): void {
+  /** Keywords, literals, operators and comments, from the parse tree. */
+  private lexicalTokens(from: number, to: number, isInactive: (o: number) => boolean): void {
+    const tree: Tree | undefined = this.e.typer.treeOf(this.file);
+    if (!tree) return;
+    const visit = (n: Node): void => {
+      if (n.endIndex <= from || n.startIndex >= to || isInactive(n.startIndex)) return;
+      const type = lexicalType(n);
+      if (type) return this.lineTokens(Math.max(n.startIndex, from), Math.min(n.endIndex, to), type, 0);
+      for (const c of n.children) visit(c);
+    };
+    visit(tree.rootNode);
+  }
+
+  /** One token per line of `[a, b)`, without the indentation: tokens are single-line. */
+  private lineTokens(a: number, b: number, type: TokenType, mods: number): void {
     const text = this.e.textOf(this.file);
     if (text === undefined) return;
     let line = lineCol(this.s, a).line;
@@ -329,7 +366,7 @@ class Tokenizer {
       let y = next;
       while (x < y && /\s/.test(text[x]!)) x++;
       while (y > x && /\s/.test(text[y - 1]!)) y--;
-      if (y > x) this.out.push({ start: x, end: y, type: 'comment', mods: MOD_BIT.inactive });
+      if (y > x) this.out.push({ start: x, end: y, type, mods });
       o = next;
     }
   }
@@ -376,21 +413,24 @@ export class SemanticTokensCache {
   private next = 1;
   private readonly last = new Map<FileId, { resultId: string; data: number[] }>();
 
-  constructor(private readonly standardTypes = false) {}
+  constructor(
+    private readonly standardTypes = false,
+    private readonly lexical = false,
+  ) {}
 
   legend(): SemanticTokensLegend {
     return semanticTokensLegend(this.standardTypes);
   }
 
   full(e: Engine, file: FileId): SemanticTokens {
-    const data = encodeTokens(e.index.file(file)!.summary, semanticTokens(e, file), this.standardTypes);
+    const data = encodeTokens(e.index.file(file)!.summary, semanticTokens(e, file, 0, Infinity, this.lexical), this.standardTypes);
     const resultId = String(this.next++);
     this.last.set(file, { resultId, data });
     return { resultId, data };
   }
 
   range(e: Engine, file: FileId, start: number, end: number): SemanticTokens {
-    return { data: encodeTokens(e.index.file(file)!.summary, semanticTokens(e, file, start, end), this.standardTypes) };
+    return { data: encodeTokens(e.index.file(file)!.summary, semanticTokens(e, file, start, end, this.lexical), this.standardTypes) };
   }
 
   /** The edits since `previousResultId`, or the full tokens when that result is not the last one sent. */

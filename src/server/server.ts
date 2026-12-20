@@ -143,6 +143,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     snippets = params.capabilities.textDocument?.completion?.completionItem?.snippetSupport ?? false;
     tokenRefresh = params.capabilities.workspace?.semanticTokens?.refreshSupport ?? false;
     workspace.standardTokenTypes = useStandardTokenTypes(params);
+    workspace.lexicalTokens = (params.initializationOptions as { lexicalTokens?: unknown } | undefined)?.lexicalTokens === true;
     bitEdits = bitEditOption(params);
     formatting.initialize(params);
     configurable = !!params.capabilities.workspace?.configuration;
