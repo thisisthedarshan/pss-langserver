@@ -30,6 +30,9 @@ import {
   type Connection,
   type Diagnostic,
   type Hover,
+  type CompletionItem,
+  type CompletionList,
+  InsertTextFormat,
   type InitializeParams,
   type InitializeResult,
   type ServerCapabilities,
@@ -88,10 +91,12 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
   };
 
   let watchDynamic = false;
+  let snippets = false;
   connection.onInitialize((params: InitializeParams): InitializeResult => {
     const folders = (params.workspaceFolders ?? []).map((f) => fileURLToPath(f.uri));
     if (!folders.length && params.rootUri) folders.push(fileURLToPath(params.rootUri));
     watchDynamic = !!params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration;
+    snippets = params.capabilities.textDocument?.completion?.completionItem?.snippetSupport ?? false;
     opts.onInitialize?.(params);
     workspace.start(folders).catch((e: Error) => connection.console.error(`indexing failed: ${e.stack}`));
     return {
@@ -99,6 +104,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
         ...opts.extraCapabilities,
         textDocumentSync: TextDocumentSyncKind.Incremental,
         hoverProvider: true,
+        completionProvider: { triggerCharacters: ['.', ':', '(', ',', ' '] },
         workspace: { workspaceFolders: { supported: true } },
       },
     };
@@ -132,6 +138,48 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     return h ? { contents: h.contents, range: workspace.rangeOf(where.file, h.range.start, h.range.end) } : null;
   });
 
+  connection.onCompletion(async (p): Promise<CompletionList> => {
+    const where = await at(p.textDocument.uri, p.position);
+    if (!where) return { isIncomplete: false, items: [] };
+    const list = workspace.engine.complete(where.file, where.offset);
+    const range = (r: { start: number; end: number }) => workspace.rangeOf(where.file, r.start, r.end);
+    return {
+      isIncomplete: list.isIncomplete,
+      items: list.items.map((i): CompletionItem => {
+        const snippet = i.insertTextFormat === InsertTextFormat.Snippet;
+        const text = i.insertText ?? i.label;
+        return {
+          label: i.label,
+          kind: i.kind,
+          ...(i.detail !== undefined ? { detail: i.detail } : {}),
+          ...(i.documentation ? { documentation: i.documentation } : {}),
+          sortText: i.sortText,
+          ...(i.filterText !== undefined ? { filterText: i.filterText } : {}),
+          insertTextFormat: snippet && snippets ? InsertTextFormat.Snippet : InsertTextFormat.PlainText,
+          textEdit: { range: range(i.replace), newText: snippet && !snippets ? plainSnippet(text) : text },
+        };
+      }),
+    };
+  });
+
   documents.listen(connection);
   return { documents, workspace };
+}
+
+/** A snippet as plain text, for clients without snippet support: placeholders keep their default text. */
+export function plainSnippet(text: string): string {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (c === '\\' && i + 1 < text.length) {
+      out += text[++i];
+    } else if (c === '$') {
+      const m = /^\$(?:(\d+)|\{(\d+)(?::([^}]*))?\}|\{(\d+)\|([^|,}]*)[^}]*\})/.exec(text.slice(i));
+      if (m) {
+        out += m[3] ?? m[5] ?? '';
+        i += m[0].length - 1;
+      } else out += c;
+    } else out += c;
+  }
+  return out;
 }

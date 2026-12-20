@@ -55,14 +55,12 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { buildASTForFiles, notify, spawnProcessor } from './helpers';
 import { buildMarkdownComment, fullRange, getNodeFromNameArray, scanDirectory, updateAST, updateASTMeta, updateASTNew, updateASTNewMeta } from './parser/helpers';
-import { buildAutocompletions, buildAutocompletionBuiltinsBlock } from './providers/autoCompletionProvider';
 import { createSemanticTokensFor, generateSemanticTokensAdvanced } from './providers/semanticTokenProvider';
 import { getGoToDefinitionAdvanced, getReferencesAdvanced } from './providers/gotoProvider';
 import { FunctionNode, PSSLangObjects } from './definitions/dataStructures';
 import debounce from 'lodash.debounce';
 import { keywords } from './definitions/keywords';
 import { createCommentsFromNode } from './providers/objectCommentsProvider';
-import { getSmartAutocompletions } from './providers/autoCompletionEngine';
 import { startServer } from './server/server';
 const fs = require('fs-extra')
 
@@ -83,10 +81,8 @@ var isFirst = true; /* To check if an ast has already been built or not */
 /* Caches */
 var fileWiseAST: { [fileURI: string]: PSSLangObjects[] } = {}; /* Maybe use it later? */
 var pssAST: PSSLangObjects[] = [];
-var autoCompletions: CompletionItem[] = [];
 
 /* Caches for built-in objects - like keywords and functions */
-var builtInCompletions: CompletionItem[]; /* Holds all autocompletion items */
 var semanticTokenCache: SemanticTokens | undefined = undefined;
 
 let hasConfigurationCapability = false;
@@ -96,10 +92,6 @@ let hasDiagnosticRelatedInformationCapability = false;
 /* The new server: documents, the workspace index and diagnostics. Older features are still served below. */
 const { documents } = startServer(connection, {
   extraCapabilities: {
-    completionProvider: {
-      resolveProvider: true,
-      triggerCharacters: ['.', ':', '(', ','],
-    },
     documentFormattingProvider: true,
     signatureHelpProvider: {
       triggerCharacters: ['(', ',']
@@ -136,7 +128,6 @@ function onInitialized(): void {
   }
 
   /* Build Caches for hover and auto-completions to speed-up the delivery */
-  builtInCompletions = buildAutocompletionBuiltinsBlock();
 
   notify(connection, "PSS Language Server Started :D");
 
@@ -232,7 +223,6 @@ const callbackForWorker = (results: { result: PSSLangObjects[]; uri: string; }):
     Object.entries(fileWiseAST).forEach(([uri, ast]) => {
       pssAST = [...pssAST, ...ast];
     });
-    autoCompletions = buildAutocompletions(pssAST);
     semanticTokenCache = generateSemanticTokensAdvanced(pssAST);
   }
 }
@@ -267,23 +257,6 @@ documents.onDidSave(save => {
 connection.onDidChangeWatchedFiles(_change => {
   connection.console.log('We received a file change event');
 });
-
-/* Completions provider */
-connection.onCompletion(
-  (_textDocumentPosition: TextDocumentPositionParams): CompletionItem[] => {
-    const contents = documents.get(_textDocumentPosition.textDocument.uri)?.getText() || "";
-    let completions = getSmartAutocompletions(_textDocumentPosition, contents, pssAST, autoCompletions, builtInCompletions);
-    return [...new Set(completions)];
-  }
-);
-
-/* Resolve info about selected item in completion list */
-connection.onCompletionResolve(
-  (item: CompletionItem): CompletionItem => {
-    /* No plans for now - later we will add comment parsing as well */
-    return item;
-  }
-);
 
 /* Provide function Signatures */
 connection.onSignatureHelp(

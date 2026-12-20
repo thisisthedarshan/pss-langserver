@@ -124,3 +124,37 @@ test('hover: the declaration, where it lives and its doc comment, at UTF-16 posi
     c.close();
   }
 });
+
+test('completion: typed candidates with a text edit over the word, snippets only for clients that take them', async () => {
+  const files = { 'lib.pss': 'enum color_e { RED, GREEN }\nfunction int add_f(int a, int b);\n' };
+  const text = 'struct s {\n  rand color_e c;\n  constraint { c == GR; }\n  exec post_solve { int n = add }\n}\n';
+  for (const snippetSupport of [true, false]) {
+    const c = await startClient(files, { textDocument: { completion: { completionItem: { snippetSupport } } } });
+    try {
+      const uri = await c.open('use.pss', text);
+      await c.waitDiagnostics(uri);
+      type Item = { label: string; textEdit: { range: { start: { line: number; character: number }; end: unknown }; newText: string }; insertTextFormat: number };
+      const enumList = (await c.rpc.sendRequest('textDocument/completion', { textDocument: { uri }, position: { line: 2, character: 22 } })) as { items: Item[] };
+      const green = enumList.items.find((i) => i.label === 'GREEN')!;
+      assert.ok(green, 'GREEN is offered where a color_e is expected');
+      assert.deepEqual(green.textEdit.range, { start: { line: 2, character: 20 }, end: { line: 2, character: 22 } });
+      const fnList = (await c.rpc.sendRequest('textDocument/completion', { textDocument: { uri }, position: { line: 3, character: 31 } })) as { items: Item[] };
+      const add = fnList.items.find((i) => i.label === 'add_f')!;
+      if (snippetSupport) {
+        assert.equal(add.insertTextFormat, 2);
+        assert.match(add.textEdit.newText, /^add_f\(\$\{1:a\}, \$\{2:b\}\)/);
+      } else {
+        assert.equal(add.insertTextFormat, 1);
+        assert.equal(add.textEdit.newText, 'add_f(a, b)');
+      }
+    } finally {
+      c.close();
+    }
+  }
+});
+
+test('plainSnippet keeps placeholder text and drops tab stops', async () => {
+  const { plainSnippet } = await import('../../src/server/server');
+  assert.equal(plainSnippet('f(${1:a}, ${2:b})$0'), 'f(a, b)');
+  assert.equal(plainSnippet('x ${1|in,out|} \\$y $'), 'x in $y $');
+});

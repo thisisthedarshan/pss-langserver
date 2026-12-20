@@ -20,7 +20,6 @@
  * grammar (src/grammar/treesitter/) and the walkers in src/walker/. This file
  * is kept as a reference until the language server has moved over.
  */
-import { buildAutocompletionBlock } from "../providers/autoCompletionProvider";
 import { buildAST, buildASTNew } from "./ast";
 import { writeFileSync } from "fs-extra";
 const file: string = `
@@ -50,12 +49,6 @@ out.map(astObj => {
     console.log(keyword, info)
   })
 })
-
-let autocompletion = buildAutocompletionBlock(out)
-
-autocompletion.map(astObj => {
-  console.log(astObj)
-});
 
 const newObjs = buildASTNew(__filename, file);
 writeFileSync(__filename + '.json', JSON.stringify(newObjs, null, 4), 'utf-8');

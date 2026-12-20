@@ -46,7 +46,7 @@ export interface Client {
 }
 
 /** Writes `files` to a fresh folder, starts the server on it and initializes. */
-export async function startClient(files: Record<string, string>): Promise<Client> {
+export async function startClient(files: Record<string, string>, capabilities: object = {}): Promise<Client> {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pss-ls-')));
   for (const [rel, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -68,7 +68,7 @@ export async function startClient(files: Record<string, string>): Promise<Client
   rpc.onNotification('window/logMessage', () => undefined);
   rpc.listen();
   const rootUri = pathToFileURL(root).href;
-  await rpc.sendRequest('initialize', { processId: null, rootUri, capabilities: {}, workspaceFolders: [{ uri: rootUri, name: 'w' }] });
+  await rpc.sendRequest('initialize', { processId: null, rootUri, capabilities, workspaceFolders: [{ uri: rootUri, name: 'w' }] });
   await rpc.sendNotification('initialized', {});
   await server.workspace.ready;
   const uri = (rel: string) => pathToFileURL(path.join(root, rel)).href;
