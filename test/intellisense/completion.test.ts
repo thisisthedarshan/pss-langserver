@@ -293,3 +293,16 @@ test('a request leaves the index and the typer as they were', async () => {
   assert.equal(s.index.generation, generation);
   assert.equal(s.typer.treeOf(s.file), tree);
 });
+
+test('members where a type is expected: fits first, then structs and collections that lead to one; others left out', async () => {
+  const got = await labels(`
+struct sub_s { int deep; }
+struct other_s { string name; }
+struct cfg_s { int depth; bool en; string tag; sub_s sub; other_s other; list<string> names; }
+component pss_top {
+  cfg_s cfg;
+  action a { rand int n; exec post_solve { n = comp.cfg.‸; } }
+}
+`);
+  assert.deepEqual(got, ['depth', 'sub', 'names']);
+});

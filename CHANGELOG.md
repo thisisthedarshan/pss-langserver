@@ -84,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Completion of members where a type is expected (`n = comp.cfg.`) no longer hides a struct or collection member that leads to a value of that type (`sub` when `sub.deep` is an int, a list whose `size()` fits); such members follow the direct fits.
 - A client that cannot show the startup message no longer brings the server down: the rejected `window/showMessageRequest` was unhandled.
 - Watched-file changes reach the index: the entry file registered a second handler for them that replaced the server's.
 

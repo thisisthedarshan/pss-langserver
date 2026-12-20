@@ -290,6 +290,8 @@ export class Completer {
         }
         const cand = this.valueCandidate(name, s, expected, true);
         if (cand) this.add(cand);
+        // A struct or collection that holds a value of the expected type is the way to it: keep it, after the fits.
+        else if (expected && isDecl(s) && VALUE_KINDS.has(this.r.decl(s).kind) && this.leadsTo(this.t.tyOfSym(s), expected)) this.add(this.declCandidate(name, s, this.r.decl(s), RANK.path));
       }
       return;
     }
@@ -350,7 +352,31 @@ export class Completer {
       }
       const cand = this.valueCandidate(name, m, expected, false);
       if (cand) this.add(cand);
+      // A struct or collection that holds a value of the expected type is the way to it: keep it, after the fits.
+      else if (expected && VALUE_KINDS.has(d.kind) && this.leadsTo(this.t.tyOfSym(m), expected)) this.add(this.declCandidate(name, m, d, RANK.path));
     }
+  }
+
+  /** Whether a value of type `t` holds, through fields or elements, one of type `expected` (up to PATH_DEPTH levels). */
+  private leadsTo(t: Ty, expected: Ty, depth = 1, seen = new Set<string>()): boolean {
+    const d = deref(t);
+    if (depth > PATH_DEPTH) return false;
+    if (d.k === 'collection') {
+      // Its elements, or a built-in method's result (`size()` where an int is expected).
+      const r = this.rankOf(d.elem, expected);
+      const fits = (x: number | undefined) => x !== undefined && x <= RANK.narrows;
+      return fits(r) || builtinMethods(d).some((m) => fits(this.rankOf(m.returns, expected))) || this.leadsTo(d.elem, expected, depth + 1, seen);
+    }
+    if (d.k !== 'user' || seen.has(symKey(d.decl))) return false;
+    seen.add(symKey(d.decl));
+    for (const [, syms] of this.r.typeMembers(d.decl, { ...this.from })) {
+      const m = syms[0]!;
+      if (!isDecl(m) || !VALUE_KINDS.has(this.r.decl(m).kind)) continue;
+      const mt = this.t.tyOfSym(m);
+      const r = this.rankOf(mt, expected);
+      if ((r !== undefined && r <= RANK.narrows && mt.k !== 'unknown') || this.leadsTo(mt, expected, depth + 1, seen)) return true;
+    }
+    return false;
   }
 
   /**
