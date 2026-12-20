@@ -99,6 +99,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A primary file list: the `PSS.primaryFileList` setting (a path, absolute or relative to the first workspace folder) makes one list, with the lists it includes, the project, and the other lists are left out. The server answers `pss/fileLists` with the lists no other list includes and the primary one, and sends the same as a `pss/fileLists` notification when they change.
 - Lexical semantic tokens for editors with no PSS grammar: with the initialization option `lexicalTokens: true` the server sends keywords, strings, numbers, operators and comments as semantic tokens too, so the whole file is highlighted from the server (tested in Vim with vim-lsp). Without the option nothing changes.
 - Go to type definition (the type of a field, handle, parameter or function call) and go to implementation (the `extend` statements of a type and the types derived from it).
+- New-release check: once per start the server asks GitHub for the latest pss-langserver release and, when it is newer than the running version, tells the user how to update. Nothing about the user or the workspace is sent, and a failed check is silent. The initialization option `checkForUpdates: false` turns it off.
 
 ### Deprecated
 
@@ -121,6 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - The old regex formatter (`src/providers/formattingProvider.ts`, `formattingHelper.ts`), which rewrote commas, semicolons and braces inside strings and triple-quoted code, reflowed comments and aligned `=` inside `<=` and `==`, and the unused `PSS_Config` type.
+- The "PSS Language Server Started" notification.
 
 ### Fixed
 

@@ -124,6 +124,7 @@ Tested with Vim 9.1 and [vim-lsp](https://github.com/prabirshrestha/vim-lsp): di
 - The root decides which files are indexed. With several file lists in the root, each is a project of its own; set `primaryFileList` (relative to the root, or absolute) to make one of them the project. `:echo lsp#send_request('pss', {'method': 'pss/fileLists', 'params': {}, 'on_notification': {d -> execute('echomsg string(d.response.result)', '')}})` shows the lists the server found.
 - Environment variables in file lists (`$LAB_DIR/top.f`) come from the environment Vim was started in.
 - All highlighting comes from the server. `lexicalTokens` asks it to send keywords, strings, numbers, operators and comments as semantic tokens too, on top of the names (types, fields, functions, enum items), so no PSS syntax file is needed. vim-lsp colours them through the `LspSemantic*` highlight groups (`LspSemanticKeyword`, `LspSemanticString`, `LspSemanticDeclarationClass`, ...), linked to the usual groups; relink any of them to change a colour, for example `highlight link LspSemanticKeyword Keyword`. The option works the same in any editor that has no PSS grammar of its own.
+- When a newer release is out on GitHub, the server says so once when it starts (in `:messages`). Add `'checkForUpdates': v:false` to `initialization_options` to turn that off.
 - To format on save: `autocmd BufWritePre *.pss LspDocumentFormatSync`.
 - Problems: `let g:lsp_log_file = expand('~/vim-lsp.log')` logs every message between Vim and the server.
 

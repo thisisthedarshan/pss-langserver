@@ -21,8 +21,9 @@
  */
 
 import { createConnection, ProposedFeatures } from 'vscode-languageserver/node';
-import { version } from './version';
+import { currentVersion, version } from './version';
 import { notify } from './helpers';
+import { newerRelease, releaseMessage } from './server/releaseCheck';
 import { startServer } from './server/server';
 
 /* To make the process act like an actual executable */
@@ -36,8 +37,17 @@ if (args.includes('--version') || args.includes('-v')) {
 /* Support all connection types - ipc, stdio, tcp */
 const connection = createConnection(ProposedFeatures.all);
 
+/* A client that updates the server itself (the VS Code extension bundles it) turns the release check off. */
+let checkForUpdates = true;
 startServer(connection, {
-  onInitialized: () => notify(connection, "PSS Language Server Started :D"),
+  onInitialize: (params) => {
+    checkForUpdates = (params.initializationOptions as { checkForUpdates?: unknown } | undefined)?.checkForUpdates !== false;
+  },
+  onInitialized: () => {
+    if (!checkForUpdates) return;
+    const current = currentVersion();
+    void newerRelease(current).then((r) => r && notify(connection, releaseMessage(r, current)));
+  },
 });
 
 /* Start listening */
