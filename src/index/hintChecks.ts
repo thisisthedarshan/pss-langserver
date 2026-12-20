@@ -102,23 +102,58 @@ class HintChecker {
     for (const c of n.namedChildren) if (c) this.visit(c);
   }
 
-  /** `x == 5;`, `x > 5;` (or `5 < x;`) as a constraint: can a value of the domain of `x` satisfy it? */
+  /**
+   * A constraint item made of comparisons with constants, joined by `&&`
+   * (`x == 5;`, `5 < x && x < 9;`): each comparison against the domain of its
+   * field, then all those on one field together.
+   */
   private constraint(item: Node): void {
-    let e = item.childForFieldName('expression');
-    while (e?.type === 'paren_expression') {
-      const inner = e.namedChildren.filter((c) => c && c.type !== 'comment');
-      if (inner.length !== 1) break;
-      e = inner[0]!;
-    }
-    if (e?.type !== 'binary_expression') return;
-    const op = e.childForFieldName('operator')?.type ?? '';
-    if (!(op in SWAPPED)) return;
-    const l = e.childForFieldName('left');
-    const r = e.childForFieldName('right');
+    const e = unparen(item.childForFieldName('expression'));
+    if (!e) return;
     const severity = this.conditional(item) ? 2 : 1;
-    const ls = this.symOf(l);
-    if (ls) this.inDomain(r, ls, op, severity, '', e);
-    else this.inDomain(l, this.symOf(r), SWAPPED[op]!, severity, '', e);
+    const byField = new Map<string, { sym: DeclSym; lo?: bigint; hi?: bigint; failed: boolean }>();
+    for (const c of conjuncts(e)) {
+      if (c.type !== 'binary_expression') continue;
+      let op = c.childForFieldName('operator')?.type ?? '';
+      if (!(op in SWAPPED)) continue;
+      let field = c.childForFieldName('left');
+      let value = c.childForFieldName('right');
+      let sym = this.symOf(field);
+      if (!sym) {
+        [field, value, op, sym] = [value, field, SWAPPED[op]!, this.symOf(value)];
+        if (!sym) continue;
+      }
+      const v = value && !value.hasError ? this.constOf(value) : undefined;
+      if (v === undefined) continue;
+      const key = `${sym.file}:${sym.row}`;
+      const f = byField.get(key) ?? { sym, failed: false };
+      byField.set(key, f);
+      if (this.inDomain(value, sym, op, severity, '', c)) f.failed = true;
+      // the bounds the comparison puts on the field
+      const lo = op === '==' || op === '>=' ? v : op === '>' ? v + 1n : undefined;
+      const hi = op === '==' || op === '<=' ? v : op === '<' ? v - 1n : undefined;
+      if (lo !== undefined && (f.lo === undefined || lo > f.lo)) f.lo = lo;
+      if (hi !== undefined && (f.hi === undefined || hi < f.hi)) f.hi = hi;
+    }
+    if (e.type !== 'binary_expression' || e.childForFieldName('operator')?.type !== '&&') return;
+    for (const f of byField.values()) {
+      if (f.failed) continue;
+      const t = this.r.declaredType(f.sym);
+      const domain = t && (t.k === 'int' || t.k === 'bit') && t.domain?.length ? bounds(t.domain) : [[undefined, undefined] as [undefined, undefined]];
+      if (!domain) continue;
+      const fits = domain.some(([lo, hi]) => (f.lo === undefined || hi === undefined || f.lo <= hi) && (f.hi === undefined || lo === undefined || lo <= f.hi) && (f.lo === undefined || f.hi === undefined || f.lo <= f.hi));
+      if (fits) continue;
+      const d = this.r.decl(f.sym);
+      const range = `${f.lo ?? ''}..${f.hi ?? ''}`;
+      const why = t && (t.k === 'int' || t.k === 'bit') && t.domain?.length ? `and its domain [${domainText(t.domain)}]${this.where(f.sym.file, d.nameStart)} has no value there` : 'which holds no value';
+      this.out.push({
+        start: e.startIndex,
+        end: e.endIndex,
+        severity,
+        code: 'domain-value',
+        message: `${e.text.trim()} can never hold: together these ask '${d.name}' to be in ${range}, ${why}. ${severity === 1 ? 'Solving will fail' : 'If it applies, solving will fail'} (LRM 7.2.1 d, e).`,
+      });
+    }
   }
 
   /** Whether a constraint item may not apply: under `if` or `->`, `soft`, or in a `dynamic` constraint. */
@@ -136,23 +171,24 @@ class HintChecker {
    * `==`, the value is outside the domain. `how` words an assignment or a
    * default; a constraint (`whole` set) is said to never hold.
    */
-  private inDomain(value: Node | null, sym: DeclSym | undefined, op: string, severity: 1 | 2, how: string, whole?: Node): void {
-    if (!value || !sym || value.hasError) return;
+  private inDomain(value: Node | null, sym: DeclSym | undefined, op: string, severity: 1 | 2, how: string, whole?: Node): boolean {
+    if (!value || !sym || value.hasError) return false;
     const t = this.r.declaredType(sym);
     const domain = t && (t.k === 'int' || t.k === 'bit') ? t.domain : undefined;
-    if (!domain?.length) return;
+    if (!domain?.length) return false;
     const ranges = bounds(domain);
     const v = ranges && this.constOf(value);
-    if (!ranges || v === undefined || ranges.some(([lo, hi]) => satisfies(lo, hi, op, v))) return;
+    if (!ranges || v === undefined || ranges.some(([lo, hi]) => satisfies(lo, hi, op, v))) return false;
     const d = this.r.decl(sym);
     const name = `'${d.name}'`;
-    const declared = `${name} is declared in [${domain.map((rv) => (rv.range ? `${rv.low?.text ?? ''}..${rv.high?.text ?? ''}` : rv.low!.text)).join(', ')}]${this.where(sym.file, d.nameStart)}`;
+    const declared = `${name} is declared in [${domainText(domain)}]${this.where(sym.file, d.nameStart)}`;
     const shown = value.text.trim() === String(v) ? String(v) : `${value.text.trim()} (= ${v})`;
     const at = whole ?? value;
     const message = whole
       ? `${whole.text.trim()} can never hold: ${declared}, and no value in it is ${op === '==' ? `equal to ${shown}` : `${op} ${v}`}. ${severity === 1 ? 'Solving will fail' : 'If it applies, solving will fail'} (LRM 7.2.1 d, e).`
       : `${shown} ${how} ${name}: ${declared} (LRM 7.2.1 e).`;
     this.out.push({ start: at.startIndex, end: at.endIndex, severity, code: 'domain-value', message });
+    return true;
   }
 
   private call(call: Node): void {
@@ -264,4 +300,28 @@ function satisfies(lo: bigint | undefined, hi: bigint | undefined, op: string, v
       return hi === undefined || hi >= v;
   }
   return true;
+}
+
+function domainText(domain: RangeValue[]): string {
+  return domain.map((rv) => (rv.range ? `${rv.low?.text ?? ''}..${rv.high?.text ?? ''}` : rv.low!.text)).join(', ');
+}
+
+/** An expression without the parentheses around it (comments inside them aside). */
+function unparen(e: Node | null): Node | null {
+  while (e?.type === 'paren_expression') {
+    const inner = e.namedChildren.filter((c) => c && c.type !== 'comment');
+    if (inner.length !== 1) break;
+    e = inner[0]!;
+  }
+  return e;
+}
+
+/** The operands of a chain of `&&` (`a && (b && c)`: a, b, c), each without its parentheses. */
+function conjuncts(e: Node): Node[] {
+  if (e.type === 'binary_expression' && e.childForFieldName('operator')?.type === '&&') {
+    const l = unparen(e.childForFieldName('left'));
+    const r = unparen(e.childForFieldName('right'));
+    return [...(l ? conjuncts(l) : []), ...(r ? conjuncts(r) : [])];
+  }
+  return [e];
 }

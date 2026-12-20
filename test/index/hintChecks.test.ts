@@ -168,3 +168,31 @@ component pss_top {
   assert.deepEqual(all.filter((x) => /== (11|0)\b/.test(src.slice(x.start, x.end)) && src.slice(x.start, x.end).startsWith('n')).map((x) => x.severity), [2, 2, 2, 2]);
   assert.equal(msg('11').message, "11 cannot be assigned to 'n': 'n' is declared in [1..10] (a.pss:4) (LRM 7.2.1 e).");
 });
+
+test('domains: comparisons joined by && are checked one by one, then together', async () => {
+  const src = `
+component pss_top {
+  action entry_a {
+    rand bit[32] in [0..15] sdas;
+    rand int in [1..10, 20..30] two;
+    rand int free;
+    constraint sdas>1000/*!domain-value*/ && sdas < 10;
+    constraint sdas > 3 && sdas < 10 && free == 1;
+    constraint two > 10 && two < 20/*!domain-value*/;
+    constraint (two >= 12 && (two <= 25));
+    constraint free > 5 && 3 > free/*!domain-value*/;
+    constraint free > 5 && free < 3 || free == 1;
+    constraint if (free > 0) { two > 10 && two < 20/*!domain-value*/; }
+  }
+}
+`;
+  const { p, check } = await run({ 'a.pss': src });
+  const bad = checkProblems(p, check);
+  assert.deepEqual(bad, [], '\n' + bad.join('\n'));
+  const all = check(p.ids.get('a.pss')!);
+  const at = (start: string) => all.find((x) => src.slice(x.start).startsWith(start))!;
+  assert.match(at('sdas>1000').message, /^sdas>1000 can never hold: 'sdas' is declared in \[0\.\.15\]/);
+  assert.equal(at('two > 10').message, "two > 10 && two < 20 can never hold: together these ask 'two' to be in 11..19, and its domain [1..10, 20..30] (a.pss:5) has no value there. Solving will fail (LRM 7.2.1 d, e).");
+  assert.match(at('free > 5').message, /'free' to be in 6\.\.2, which holds no value\./);
+  assert.deepEqual(all.filter((x) => src.slice(x.start).startsWith('two > 10')).map((x) => x.severity), [1, 2]);
+});
