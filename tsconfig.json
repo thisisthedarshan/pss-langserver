@@ -17,7 +17,8 @@
   // Only what the server reaches from its entry point is compiled: the deprecated
   // ANTLR parser (src/parser/, src/grammar/*.ts) stays in the tree but is not built.
   "files": [
-    "src/pss-langserver.ts"
+    "src/pss-langserver.ts",
+    "src/format-cli.ts"
   ],
   "exclude": [
     "node_modules"

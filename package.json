@@ -9,7 +9,8 @@
   "icon": "media/icon.jpeg",
   "type": "commonjs",
   "bin": {
-    "pss-langserver": "./dist/pss-langserver.js"
+    "pss-langserver": "./dist/pss-langserver.js",
+    "pss-format": "./dist/format-cli.js"
   },
   "engines": {
     "node": "*"
