@@ -52,6 +52,8 @@ const SECTIONS = [
   require('./rules/b21-lexical-conventions'),
   // not Annex B: error recovery for out-of-scope declarations
   require('./rules/x01-misplaced-items'),
+  // not PSS: a tool's tag around exec blocks
+  require('./rules/x02-exec-wrapper'),
 ];
 
 /** Merge the section files, refusing a rule defined twice. */
@@ -101,6 +103,7 @@ module.exports = grammar({
   supertypes: ($) => [$._expression, $._data_type],
 
   conflicts: ($) => [
+    [$.type_identifier_elem, $.exec_wrapper],
     [$.action_handle_traversal_stmt, $.activity_replicate_stmt, $.member_path_elem],
     [$.action_handle_traversal_stmt, $.member_path_elem],
     [$.member_path_elem],

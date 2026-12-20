@@ -161,3 +161,52 @@ component c {
             code: (string_literal
               (triple_quoted_string
                 (template_text)))))))))
+
+================================================================================
+Exec blocks wrapped by a tool tag (not PSS)
+================================================================================
+
+component c {
+  action a {
+    _code_shadow { exec body { } }
+    _do encrypt {
+      exec pre_solve { }
+      exec post_solve { }
+    }
+    { exec body { } }
+  }
+  _shadow { exec init_down { } }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (component_declaration
+    (identifier)
+    (component_body
+      (action_declaration
+        (identifier)
+        (action_body
+          (exec_wrapper
+            (identifier)
+            (exec_block
+              (exec_kind)
+              (procedural_block)))
+          (exec_wrapper
+            (identifier)
+            (identifier)
+            (exec_block
+              (exec_kind)
+              (procedural_block))
+            (exec_block
+              (exec_kind)
+              (procedural_block)))
+          (exec_wrapper
+            (exec_block
+              (exec_kind)
+              (procedural_block)))))
+      (exec_wrapper
+        (identifier)
+        (exec_block
+          (exec_kind)
+          (procedural_block))))))

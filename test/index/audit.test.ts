@@ -104,6 +104,7 @@ test('LRM examples (local): exactly the errors the LRM marks in its own examples
     'lrm/ex297.pss:40 function-platform', // marked an error there: a function with a solve-only definition called from body
     'lrm/ex349.pss:29 exec-kind', // a slip in the example: a brace closes the action before its exec body, leaving it in the component
     'lrm/ex350.pss:15 narrowing', // a warning: a bit[64] value passed for a bit[32] parameter
+    'lrm/ex054.pss:19 duplicate', // a slip in the example: `init_down {` without `exec` is read as a tool's tag around exec blocks, and recovery then reads the statement as a field
     'lrm/ex050.pss:6 component-member-in-struct', // marked illegal there: a struct in a component reading a component field
   ].sort());
 });

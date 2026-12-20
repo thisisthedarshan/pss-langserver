@@ -26,5 +26,5 @@ scope file [1:1-28:1]
       scope exec(body) [22:5-25:6]
         variable w @23:11 : int = `3` (= 3n) local [23:7-23:17]
 diagnostic error syntax [12:7-12:25]: Unfinished statement 'first = add(first,'
-diagnostic error syntax [18:7-18:14]: Syntax error near 'if (v >'
+diagnostic error syntax [18:7-18:14]: Syntax error: This 'if' in procedural code is incomplete or malformed (near 'if (v >'). Expected a statement ending in ';': a variable declaration, an assignment, a call, or if, foreach, repeat, while, match, return, break or continue.
 diagnostic error syntax [24:7-24:16]: Unfinished statement 'w = comp.'

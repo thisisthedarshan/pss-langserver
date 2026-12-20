@@ -70,7 +70,7 @@ module.exports = {
       'action_forward_declaration',
       'override_action_declaration',
       'monitor_declaration',
-      '_exec_block_stmt',
+      '_exec_block_only',
       'activity_declaration',
       'constraint_declaration',
       'override_declaration',
@@ -144,7 +144,7 @@ module.exports = {
       'typedef_declaration',
       'import_stmt',
       'extend_stmt',
-      '_exec_block_stmt',
+      '_exec_block_only',
       'component_pool_declaration',
       'object_bind_stmt',
       'symbol_declaration',
@@ -165,7 +165,7 @@ module.exports = {
       'action_forward_declaration',
       'component_declaration',
       'struct_declaration',
-      '_exec_block_stmt',
+      '_exec_block_only',
     ]),
 
   // Activity statements and declarations inside an exec block or function
@@ -184,6 +184,6 @@ module.exports = {
       'struct_declaration',
       'constraint_declaration',
       'activity_declaration',
-      '_exec_block_stmt',
+      '_exec_block_only',
     ]),
 };

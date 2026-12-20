@@ -27,6 +27,7 @@ import type { FileSummary } from '../../src/walker/summary';
 /** `parent.field` positions whose identifiers are not names of PSS entities. */
 export const IGNORED: Record<string, string> = {
   'target_code_exec_block.language': 'a foreign language name (`C`, `SV`)',
+  'exec_wrapper.tag': "a tool's tag around exec blocks (`_code_shadow { ... }`), not a name",
   'import_function.language': 'a foreign language name',
   'target_template_function.language': 'a foreign language name',
   'covergroup_option.name': 'a built-in option name (`weight`, `goal`)',

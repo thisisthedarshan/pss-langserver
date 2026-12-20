@@ -1261,6 +1261,24 @@ class Walker {
     this.inScope('exec', n, -1, () => this.expr(n.childForFieldName('code')), { detail: 'file', inBody: true });
   }
 
+  /**
+   * Exec blocks a tool's tag encloses (`_code_shadow { exec body { ... } }`):
+   * not PSS, but some tools protect exec code this way. The blocks are the
+   * enclosing type's own; a hint says the wrapper is a tool extension.
+   */
+  h_exec_wrapper(n: Node): void {
+    const tags = n.childrenForFieldName('tag').filter((t): t is Node => !!t).map((t) => this.slice(t));
+    const open = n.children.find((c) => c?.type === '{');
+    this.b.diagnostics.push({
+      start: n.startIndex,
+      end: open ? open.endIndex : n.startIndex + 1,
+      severity: 4,
+      code: 'exec-wrapper',
+      message: `${tags.length ? `'${tags.join(' ')} { }'` : "'{ }'"} around exec blocks is not PSS; it is read as a tool's tag (for protected code), and the exec blocks inside belong to the enclosing type.`,
+    });
+    for (const item of n.childrenForFieldName('item')) if (item) this.visit(item);
+  }
+
   private execTag(n: Node): void {
     const tag = n.childForFieldName('tag');
     if (!tag) return;

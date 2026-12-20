@@ -22,7 +22,10 @@
 const { block } = require('./common');
 
 module.exports = {
-  _exec_block_stmt: ($) => choice($.exec_block, $.target_code_exec_block, $.target_file_exec_block),
+  _exec_block_stmt: ($) => choice($._exec_block_only, $.exec_wrapper),
+
+  // The Annex B exec blocks; `exec_wrapper` (not Annex B, rules/x02-exec-wrapper.js) encloses some of them.
+  _exec_block_only: ($) => choice($.exec_block, $.target_code_exec_block, $.target_file_exec_block),
 
   exec_block: ($) => seq('exec', field('kind', $.exec_kind), field('body', $.procedural_block)),
 

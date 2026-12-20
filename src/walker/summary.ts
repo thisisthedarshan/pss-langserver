@@ -274,9 +274,9 @@ export interface SyntaxDiagnostic {
   start: number;
   end: number;
   /** 1 error, 2 warning (LSP severities). */
-  severity: 1 | 2;
+  severity: 1 | 2 | 3 | 4;
   /** `internal` marks a walker failure on one item; the rest of the file is still summarized. */
-  code: 'syntax' | 'missing' | 'misplaced' | 'internal';
+  code: 'syntax' | 'missing' | 'misplaced' | 'internal' | 'exec-wrapper';
   message: string;
 }
 

@@ -24,6 +24,6 @@ assign x@13:7 = in exec
 diagnostic error misplaced [5:3-5:25]: A component declaration is not allowed here
 diagnostic error missing [9:24-9:24]: Missing ';'
 diagnostic error missing [13:10-13:10]: Missing identifier
-diagnostic error syntax [23:3-23:5]: Syntax error near '@@'
-diagnostic error syntax [23:15-23:18]: Syntax error near '$$$'
+diagnostic error syntax [23:3-23:5]: Syntax error: Unexpected '@@' in a struct or flow object. Expected a field (rand or a plain type), a constraint, an exec block or a covergroup.
+diagnostic error syntax [23:15-23:18]: Syntax error: Unexpected '$$$' in a struct or flow object. Expected a field (rand or a plain type), a constraint, an exec block or a covergroup.
 diagnostic error missing [25:2-25:2]: Missing '}'
