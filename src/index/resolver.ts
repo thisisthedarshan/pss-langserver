@@ -698,24 +698,41 @@ export class Resolver {
 
   /** Every member of a type visible from a reference, by name (initial definition first, then extensions, then supertypes). */
   typeMembers(type: DeclSym, from: From, seen = new Set<string>()): Map<string, Sym[]> {
+    // Built the way `typeMember` looks a name up, so each name maps to what it returns.
+    const top = seen.size === 0;
     const out = new Map<string, Sym[]>();
-    const add = (file: FileId, scope: number, owner: DeclSym) => {
+    const collect = (file: FileId, scope: number, into: Map<string, Sym[]>) => {
       const f = this.f(file);
       for (const row of [...(f.byScope[scope] ?? []), ...this.owned(file, 'S:' + scope)]) {
         const d = f.summary.decls[row]!;
         if (!d.name || !this.isActive({ file, row })) continue;
-        if (!out.has(d.name)) out.set(d.name, []);
-        out.get(d.name)!.push(owner.args ? { file, row, owner } : { file, row });
+        if (!into.has(d.name)) into.set(d.name, []);
+        into.get(d.name)!.push({ file, row });
       }
     };
     for (const t of this.underlying(type)) {
-      if (seen.has(symKey(t))) continue;
-      seen.add(symKey(t));
+      const k = symKey(t);
+      if (seen.has(k)) continue;
+      seen.add(k);
       const d = this.decl(t);
-      if (d.body >= 0) add(t.file, d.body, t);
-      for (const e of this.visibleExtensions(t, from)) add(e.file, e.ext.scope, t);
-      for (const sup of this.supertypes(t)) for (const [n, syms] of this.typeMembers(sup, from, seen)) if (!out.has(n)) out.set(n, syms);
-      for (const b of BUILTINS[this.decl(t).kind] ?? []) if (!out.has(b)) out.set(b, [{ builtin: b, owner: t }]);
+      const own = new Map<string, Sym[]>();
+      if (d.body >= 0) collect(t.file, d.body, own);
+      const ext = new Map<string, Sym[]>();
+      for (const e of this.visibleExtensions(t, from)) collect(e.file, e.ext.scope, ext);
+      for (const [n, syms] of ext) {
+        const o = own.get(n);
+        if (!o || o.every((x) => this.decl(x as DeclSym).kind === 'actionForward')) own.set(n, [...(o ?? []), ...syms]);
+      }
+      const here = new Map<string, Sym[]>();
+      for (const [n, syms] of own) {
+        const found = preferDefinitions(this, syms).map((m) => (t.args ? { ...(m as DeclSym), owner: t } : m));
+        if (found.length) here.set(n, found);
+      }
+      for (const sup of this.supertypes(t)) for (const [n, syms] of this.typeMembers(sup, from, seen)) if (!here.has(n)) here.set(n, syms);
+      for (const [n, syms] of here) out.set(n, dedupe([...(out.get(n) ?? []), ...syms]));
+    }
+    if (top) {
+      for (const t of this.underlying(type)) for (const b of BUILTINS[this.decl(t).kind] ?? []) if (!out.has(b)) out.set(b, [{ builtin: b, owner: t }]);
     }
     return out;
   }
@@ -896,6 +913,90 @@ export class Resolver {
     return [];
   }
 
+  /**
+   * Every name visible at a position, with what it resolves to there: the
+   * same order as `lookup` (18.3), so a name maps to exactly what `lookup`
+   * returns for it. Enum items of an expected type are not included (the
+   * caller knows the expected type).
+   */
+  visibleNames(from: From): Map<string, Sym[]> {
+    this.fresh();
+    const f = this.f(from.file);
+    const out = new Map<string, Sym[]>();
+    const take = (name: string, syms: Sym[]) => {
+      if (name && syms.length && !out.has(name)) out.set(name, syms);
+    };
+    // 0. locals
+    let s = from.scope;
+    while (s >= 0 && LOCAL_SCOPES.has(this.kind(from.file, s))) {
+      const here = new Map<string, Sym[]>();
+      for (const row of f.byScope[s] ?? []) {
+        const d = f.summary.decls[row]!;
+        if (!this.isActive({ file: from.file, row })) continue;
+        if (POSITIONAL.has(d.kind) && d.nameStart >= from.offset) continue;
+        if (!here.has(d.name)) here.set(d.name, []);
+        here.get(d.name)!.push({ file: from.file, row });
+      }
+      for (const [n, syms] of here) take(n, syms);
+      s = this.parent(from.file, s);
+    }
+    // b. enclosing types, their component imports, outer types
+    while (s >= 0 && TYPE_SCOPES.has(this.kind(from.file, s))) {
+      const type = this.typeOfScope(from.file, s);
+      if (!type) {
+        const own = new Map<string, DeclSym[]>();
+        for (const row of [...(f.byScope[s] ?? []), ...this.owned(from.file, 'S:' + s)]) {
+          const d = f.summary.decls[row]!;
+          if (!this.isActive({ file: from.file, row })) continue;
+          if (!own.has(d.name)) own.set(d.name, []);
+          own.get(d.name)!.push({ file: from.file, row });
+        }
+        for (const [n, syms] of own) take(n, syms);
+      } else {
+        for (const [n, syms] of this.typeMembers(type, from)) take(n, syms);
+        if (this.decl(type).kind === 'component') this.importedNames(from.file, s, take);
+        if (this.kind(from.file, s) === 'extend') for (const outer of this.outerTypes(type)) for (const [n, syms] of this.typeMembers(outer, from)) take(n, syms);
+      }
+      s = this.parent(from.file, s);
+      while (s >= 0 && LOCAL_SCOPES.has(this.kind(from.file, s))) s = this.parent(from.file, s);
+    }
+    // c. packages outward
+    const pkg = f.summary.scopes[from.scope]?.pkg ?? '';
+    for (const p of outward(pkg)) {
+      const level = new Map<string, Sym[]>();
+      for (const [n, syms] of this.index.packageMembers(p)) {
+        const active = syms.filter((x) => this.isActive(x));
+        if (active.length) level.set(n, [...active]);
+      }
+      for (const [n, child] of this.index.childPackages(p)) {
+        if (!level.has(n)) level.set(n, []);
+        level.get(n)!.push({ pkg: child });
+      }
+      for (const [n, syms] of level) take(n, syms);
+      for (const st of this.enclosingPackageScopes(from.file, from.scope, p)) this.importedNames(from.file, st, take);
+    }
+    return out;
+  }
+
+  /** The names explicit and wildcard imports of one scope bring in (a name two wildcard imports give is left out, 18.1.3). */
+  private importedNames(file: FileId, scope: number, take: (name: string, syms: Sym[]) => void): void {
+    const imports = (this.f(file).importsByScope.get(scope) ?? []).filter((i) => this.importActive(file, i));
+    const explicit = new Set<string>();
+    for (const imp of imports) {
+      const name = imp.kind === 'explicit' ? imp.path[imp.path.length - 1]?.name : undefined;
+      if (name && !explicit.has(name)) {
+        explicit.add(name);
+        take(name, this.explicitImports(file, scope, name));
+      }
+    }
+    const names = new Set<string>();
+    for (const p of this.wildcardPackages(file, scope)) {
+      for (const n of this.index.packageMembers(p).keys()) names.add(n);
+      for (const n of this.index.childPackages(p).keys()) names.add(n);
+    }
+    for (const n of names) if (!explicit.has(n)) take(n, this.wildcardImports(file, scope, n));
+  }
+
   /** The package statements (scopes) of package `pkg` lexically enclosing a scope; the file scope for the global package. */
   private enclosingPackageScopes(file: FileId, scope: number, pkg: string): number[] {
     const out: number[] = [];
@@ -983,6 +1084,11 @@ export class Resolver {
    * belongs to a traversal whose action type does not resolve: what such a
    * name means is then unknown (it may name a field of that action).
    */
+  /** For a reference in a traversal's inline constraints or initializer: the traversed action type (undefined elsewhere). */
+  traversalOf(file: FileId, row: number): Sym[] | undefined {
+    return this.traversed(file, row);
+  }
+
   inUnresolvedTraversal(file: FileId, row: number): boolean {
     const refs = this.f(file).summary.refs;
     if (!(refs.flags[row]! & RefFlag.CONSTRAINT) && refs.role[row] !== Role.INIT_FIELD) return false;

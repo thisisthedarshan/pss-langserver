@@ -68,6 +68,11 @@ export class Typer {
   }
 
   /** Gives the tree of a file; expressions of files without one are not typed. */
+  /** The tree the typer reads a file's expressions from. */
+  treeOf(file: FileId): Tree | undefined {
+    return this.trees.get(file);
+  }
+
   setTree(file: FileId, tree: Tree): void {
     this.trees.set(file, tree);
     this.memo.delete(file);

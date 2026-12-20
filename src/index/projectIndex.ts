@@ -155,6 +155,24 @@ export class ProjectIndex {
     return id;
   }
 
+  /**
+   * Runs `fn` with a file's summary replaced (a completion's text with a
+   * placeholder at the cursor), then puts the file's own summary back. The
+   * interface generation is left as it was: other files saw no change.
+   */
+  withSummary<T>(id: FileId, summary: FileSummary, fn: () => T): T {
+    const old = this.files.get(id);
+    if (!old) return fn();
+    const generation = this.generation;
+    this.setFile(old.path, summary, old.order);
+    try {
+      return fn();
+    } finally {
+      this.setFile(old.path, old.summary, old.order);
+      this.generation = generation;
+    }
+  }
+
   removeFile(path: string): void {
     const id = this.paths.get(path);
     if (id === undefined) return;
