@@ -105,6 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Number hover: shown as the 8-, 16-, 32- or 64-bit representation that holds the value (then 80, 96, ... in steps of 16), under a heading; a sized literal notes its own width and keeps only its bits.
 - Keyword hover is laid out like a declaration's: the syntax as PSS, what kind of keyword it is, what it does, an example for statements and common declarations, and the LRM clause.
 - Number hover: past 32 bits the binary rows are a table (bit range, then 16 bits) instead of a code block, so the bits can carry links.
+- Package hover: the core library packages (`std_pkg`, `executor_pkg`, `addr_reg_pkg`, `sync_pkg`) say what they are for, list what they hold by group, how to import them and where the LRM describes them; every package shows how many types, functions and constants it has.
 
 ### Fixed
 

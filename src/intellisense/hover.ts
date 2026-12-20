@@ -34,6 +34,7 @@ import { symbolAt } from './navigation';
 import { keywordHover, numberHover } from './hoverExtras';
 import type { BitLink, Hover } from './protocol';
 import { paramsText } from './signature';
+import { CORE_PACKAGES } from './packageDocs';
 
 const BUILTIN_DOC: Record<string, string> = {
   comp: 'The component instance this action or monitor runs in, typed as a reference to its context component. The solver assigns it; it cannot be written (LRM 9.1.5).',
@@ -107,7 +108,7 @@ function render(e: Engine, sym: Sym, range: { start: number; end: number }): Hov
 export function symbolMarkdown(e: Engine, sym: Sym): string {
   const parts: string[] = [];
   if (isPackage(sym)) {
-    parts.push(code(`package ${sym.pkg}`));
+    parts.push(code(`package ${sym.pkg}`), ...packageMarkdown(e, sym.pkg));
   } else if (isBuiltin(sym)) {
     parts.push(code(`${ty(e, e.typer.tyOfSym(sym))} ${sym.builtin}`), BUILTIN_DOC[sym.builtin] ?? '');
   } else {
@@ -125,6 +126,32 @@ export function symbolMarkdown(e: Engine, sym: Sym): string {
     if (doc) parts.push(doc);
   }
   return parts.filter(Boolean).join('\n\n');
+}
+
+/** A package: what is in it (counted), and for a core library package what it is for. */
+function packageMarkdown(e: Engine, pkg: string): string[] {
+  const n = { types: 0, functions: 0, constants: 0 };
+  for (const syms of e.index.packageMembers(pkg).values()) {
+    const s = syms[0];
+    if (!s || !isDecl(s)) continue;
+    const d = e.resolver.decl(s);
+    if (TYPE_KINDS.has(d.kind) || d.kind === 'typedef' || d.kind === 'enum') n.types++;
+    else if (d.kind === 'function') n.functions++;
+    else if (d.kind === 'constField' || d.mods & Mod.CONST) n.constants++;
+  }
+  const counts = Object.entries(n)
+    .filter(([, k]) => k)
+    .map(([what, k]) => `${k} ${k === 1 ? what.slice(0, -1) : what}`)
+    .join(' · ');
+  const doc = CORE_PACKAGES[pkg];
+  if (!doc) return counts ? [`*${counts}*`] : [];
+  return [
+    `*built-in: PSS core library${counts ? ` · ${counts}` : ''}*`,
+    doc.what,
+    doc.holds.map(([label, names]) => `- **${label}**: ${names}`).join('\n'),
+    `Bring its names in with \`import ${pkg}::*;\`, or name one in full: \`${pkg}::name\`.`,
+    `*LRM ${doc.lrm}*`,
+  ];
 }
 
 function code(text: string): string {

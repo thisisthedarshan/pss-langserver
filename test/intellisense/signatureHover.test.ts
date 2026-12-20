@@ -201,3 +201,17 @@ test('hover: a minus belongs to the number only when it is a sign, whatever the 
   }
 });
 
+
+test('hover: a core library package says what it is for and what it holds; any package counts its members', async () => {
+  const pkg = async (src: string) => {
+    const s = await setup(src, { core: true });
+    return s.engine.hover(s.file, s.offset)?.contents.value ?? '';
+  };
+  const std = await pkg(`import std_‸pkg::*;\ncomponent pss_top { }`);
+  assert.match(std, /^```pss\npackage std_pkg\n```\n\n\*built-in: PSS core library · \d+ types · \d+ functions/);
+  assert.match(std, /- \*\*Output and formatting\*\*: `message`/);
+  assert.match(std, /`import std_pkg::\*;`[\s\S]*\*LRM 21\.1 to 21\.6, Annex C\.1\*$/);
+  assert.match(await pkg(`import addr_reg_‸pkg::*;`), /Memory and registers[\s\S]*Annex C\.3/);
+  const mine = await pkg(`package my_p { const int A = 1; struct s { } function void f(); }\nimport my_‸p::*;`);
+  assert.equal(mine, '```pss\npackage my_p\n```\n\n*1 type · 1 function · 1 constant*');
+});
