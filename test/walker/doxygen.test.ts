@@ -222,13 +222,18 @@ test('hints on the lines after the @param, in any order, until a blank line or a
   assert.equal(d.returns, 'nothing\n@default 3 after return stays plain');
 });
 
-test('hints outside a @param paragraph are plain text', () => {
-  // the highlighter makes this whole line the (bold) brief, as hints are not block commands
-  const d = parse('/** @range 1-20 with no param stays plain */');
-  assert.equal(d.brief, '@range 1-20 with no param stays plain');
+test('hints outside a @param paragraph describe the declaration itself', () => {
+  const d = parse('/** Burst length. @range 1..16 @default 4\n * @min 1 @max 16 */');
+  assert.equal(d.brief, 'Burst length.');
+  assert.deepEqual([d.hints?.range?.lo, d.hints?.range?.hi, d.hints?.default?.text, d.hints?.min?.text, d.hints?.max?.text], ['1', '16', '4', '1', '16']);
+  assert.equal(d.params.length, 0);
+  // After a blank line the @param paragraph is over: the hint is the declaration's, not the parameter's.
   const e = parse('/** @param x y\n *\n * @default 3 after a blank line */');
   assert.equal(e.params[0]!.default, undefined);
-  assert.equal(e.details, '@default 3 after a blank line');
+  assert.equal(e.hints?.default?.text, '3');
+  assert.equal(e.details, 'after a blank line');
+  // Without a value it stays text.
+  assert.equal(parse('/** @range is unknown */').hints, undefined);
 });
 
 test('hint values: numbers, sized literals, names, paths, strings, lists', () => {

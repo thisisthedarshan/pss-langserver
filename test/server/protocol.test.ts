@@ -270,3 +270,16 @@ test('doxygen request: a template for the declaration on the one-based line the 
     await c.close();
   }
 });
+
+test('doc hints: a constant outside a parameter hint in another file is a warning in the editor', async () => {
+  const c = await startClient({ 'lib.pss': '/** Sets.\n * @param n count @range 1..4 */\nfunction void set_f(int n);\n' });
+  try {
+    const uri = await c.open('use.pss', 'struct s { exec post_solve { set_f(9); } }\n');
+    const d = await c.waitDiagnostics(uri, (x) => x.length === 1);
+    assert.equal(d[0]!.code, 'hint-range');
+    assert.equal(d[0]!.severity, 2);
+    assert.match(d[0]!.message, /@range 1\.\.4 \(lib\.pss:2\)/);
+  } finally {
+    await c.close();
+  }
+});

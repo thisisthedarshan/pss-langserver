@@ -302,3 +302,38 @@ test('the walker summary for doc tests is the one the helpers give', async () =>
   const { s } = await table(FN);
   assert.equal(decl(s, 'copy').kind, 'function');
 });
+
+test('field hints: checked against each other and the initial value; unused on a type; found by hintsOf', async () => {
+  const { hintsOf } = await import('../../src/walker/docTable');
+  const { s, t } = await table(`
+struct s {
+  /** Lanes. @range 1..8 */
+  int lanes = 12;
+  /** Burst. @default 4 */
+  int burst = 8;
+  /** Empty range. @range 9..3 */
+  int odd;
+  /** Fine. @range 0..15 @default 3 */
+  int ok = 3;
+  int trail; ///< trailing @min 2 @max 9
+}
+/** On a type. @range 1..2 */
+struct t_s { }
+function void f(int a, int b ///< own @range 0..1
+);
+`);
+  const got = t.problems.map((p) => `${s.decls.find((d) => d.nameStart <= p.start && p.start <= d.nameEnd)?.name ?? '-'}: ${p.message}`);
+  assert.deepEqual(got, [
+    "lanes: The initial value of 'lanes', 12, is outside @range 1..8.",
+    "-: @default 4 does not match the initial value of 'burst', 8.",
+    '-: @range 9..3 is empty: its low bound 9 is above its high bound 3.',
+    "-: Value hints describe a field, constant or parameter, not struct 't_s'; this one is not used.",
+  ]);
+  assert.equal(hintsOf(t, s, row(s, 'ok'))!.default!.text, '3');
+  assert.deepEqual([hintsOf(t, s, row(s, 'trail'))!.min!.text, hintsOf(t, s, row(s, 'trail'))!.max!.text], ['2', '9']);
+  assert.equal(hintsOf(t, s, row(s, 'b'))!.range!.text, '0..1');
+  assert.equal(hintsOf(t, s, row(s, 'a')), undefined);
+  assert.equal(hintsOf(t, s, row(s, 't_s')), undefined);
+  // Hover shows a field's hints.
+  assert.match(declMarkdown(t, row(s, 'ok'))!, /Default: `3` · Range: `0\.\.15`/);
+});

@@ -34,7 +34,7 @@
  * contradict each other or the declared default.
  */
 
-import { parseDocComment, type DocComment, type DocParam, type DocRef } from './doxygen';
+import { parseDocComment, type DocComment, type DocHints, type DocParam, type DocRef } from './doxygen';
 import { parseBased, parseInteger } from './expressions';
 import { Mod, type Decl, type FileSummary } from './summary';
 
@@ -115,7 +115,10 @@ export function buildDocTable(s: FileSummary, text: string): DocTable {
     for (const row of e.decls) t.byDecl[row] = i;
     if (e.doc.file) t.file = i;
   });
-  for (const e of t.entries) link(t, s, e);
+  for (const e of t.entries) {
+    link(t, s, e);
+    checkOwnHints(t, s, e);
+  }
   return t;
 }
 
@@ -169,7 +172,7 @@ function link(t: DocTable, s: FileSummary, e: DocEntry): void {
       seen.add(p.name);
       if (word === '@param') {
         checkDirection(t, s.decls[row]!, p);
-        checkHints(t, s.decls[row]!, p);
+        checkHints(t, s.decls[row]!, p, { start: p.nameStart, end: p.nameEnd });
       }
     }
   };
@@ -202,37 +205,80 @@ export function hintNumber(text: string): bigint | undefined {
   return v === undefined ? undefined : m[1] === '-' ? -v : v;
 }
 
-/** Checks a parameter's hints against each other and against its declared default. */
-function checkHints(t: DocTable, d: Decl, p: DocParam): void {
+/** The first hint a number breaks, as `@range 1..16`, `@min 1` or `@max 16`; undefined when it keeps them all (or they are not numbers). */
+export function hintBroken(h: DocHints, v: bigint): string | undefined {
+  const lo = h.range?.lo !== undefined ? hintNumber(h.range.lo) : undefined;
+  const hi = h.range?.hi !== undefined ? hintNumber(h.range.hi) : undefined;
+  if (h.range && lo !== undefined && (h.range.loOpen ? v <= lo : v < lo)) return `@range ${h.range.text}`;
+  if (h.range && hi !== undefined && (h.range.hiOpen ? v >= hi : v > hi)) return `@range ${h.range.text}`;
+  const min = h.min ? hintNumber(h.min.text) : undefined;
+  const max = h.max ? hintNumber(h.max.text) : undefined;
+  if (min !== undefined && v < min) return `@min ${min}`;
+  if (max !== undefined && v > max) return `@max ${max}`;
+  return undefined;
+}
+
+/**
+ * Checks hints against each other and against the declaration's own value:
+ * a parameter's default, or a field's or constant's initial value.
+ * `at` is where to report a declared value that breaks them.
+ */
+function checkHints(t: DocTable, d: Decl, h: DocHints, at: { start: number; end: number }): void {
   const hint = (start: number, end: number, message: string) => t.problems.push({ start, end, severity: 2, code: 'doc-hint', message });
-  const lo = p.range?.lo !== undefined ? hintNumber(p.range.lo) : undefined;
-  const hi = p.range?.hi !== undefined ? hintNumber(p.range.hi) : undefined;
-  const min = p.min ? hintNumber(p.min.text) : undefined;
-  const max = p.max ? hintNumber(p.max.text) : undefined;
-  if (p.range && lo !== undefined && hi !== undefined && lo > hi) hint(p.range.start, p.range.end, `@range ${p.range.text} is empty: its low bound ${lo} is above its high bound ${hi}.`);
-  if (p.min && p.max && min !== undefined && max !== undefined && min > max) hint(p.min.start, p.max.end > p.min.end ? p.max.end : p.min.end, `@min ${min} is above @max ${max}.`);
-  const outside = (v: bigint): string | undefined => {
-    if (p.range && lo !== undefined && hi !== undefined) {
-      if (p.range.loOpen ? v <= lo : v < lo) return `@range ${p.range.text}`;
-      if (p.range.hiOpen ? v >= hi : v > hi) return `@range ${p.range.text}`;
-    }
-    if (min !== undefined && v < min) return `@min ${min}`;
-    if (max !== undefined && v > max) return `@max ${max}`;
-    return undefined;
-  };
-  const def = p.default ? hintNumber(p.default.text) : undefined;
-  if (p.default && def !== undefined) {
-    const o = outside(def);
-    if (o) hint(p.default.start, p.default.end, `@default ${p.default.text} is outside ${o}.`);
+  const lo = h.range?.lo !== undefined ? hintNumber(h.range.lo) : undefined;
+  const hi = h.range?.hi !== undefined ? hintNumber(h.range.hi) : undefined;
+  const min = h.min ? hintNumber(h.min.text) : undefined;
+  const max = h.max ? hintNumber(h.max.text) : undefined;
+  if (h.range && lo !== undefined && hi !== undefined && lo > hi) hint(h.range.start, h.range.end, `@range ${h.range.text} is empty: its low bound ${lo} is above its high bound ${hi}.`);
+  if (h.min && h.max && min !== undefined && max !== undefined && min > max) hint(h.min.start, h.max.end > h.min.end ? h.max.end : h.min.end, `@min ${min} is above @max ${max}.`);
+  const def = h.default ? hintNumber(h.default.text) : undefined;
+  if (h.default && def !== undefined) {
+    const o = hintBroken(h, def);
+    if (o) hint(h.default.start, h.default.end, `@default ${h.default.text} is outside ${o}.`);
   }
   const declared = typeof d.value?.const === 'bigint' ? d.value.const : undefined;
   if (declared === undefined || !d.value) return;
-  if (p.default && def !== undefined && def !== declared) {
-    hint(p.default.start, p.default.end, `@default ${p.default.text} does not match the declared default of '${p.name}', ${d.value.text}.`);
-  } else if (!p.default) {
-    const o = outside(declared);
-    if (o) hint(p.nameStart, p.nameEnd, `The declared default of '${p.name}', ${d.value.text}, is outside ${o}.`);
+  const what = PARAM_KINDS.has(d.kind) ? 'declared default' : 'initial value';
+  if (h.default && def !== undefined && def !== declared) {
+    hint(h.default.start, h.default.end, `@default ${h.default.text} does not match the ${what} of '${d.name}', ${d.value.text}.`);
+  } else if (!h.default) {
+    const o = hintBroken(h, declared);
+    if (o) hint(at.start, at.end, `The ${what} of '${d.name}', ${d.value.text}, is outside ${o}.`);
   }
+}
+
+/** Declarations whose own comment's hints describe their value. */
+const HINTED_KINDS = new Set<Decl['kind']>(['field', 'constField', 'componentField', 'variable', 'parameter', 'templateParam', 'covergroupPort', 'symbolParam', 'annotationField']);
+
+/** A comment's own hints (outside `@param`) on the declarations it documents. */
+function checkOwnHints(t: DocTable, s: FileSummary, e: DocEntry): void {
+  const h = e.doc.hints;
+  if (!h) return;
+  const rows = e.decls.filter((r) => HINTED_KINDS.has(s.decls[r]!.kind));
+  if (!rows.length) {
+    const first = h.range ?? h.default ?? h.min ?? h.max!;
+    const owner = e.decls.length ? s.decls[e.decls[0]!]! : undefined;
+    const fix = owner && owner.params?.length ? ' For a parameter, put it after its @param.' : '';
+    t.problems.push({ start: first.start, end: first.end, severity: 2, code: 'doc-hint', message: `Value hints describe a field, constant or parameter${owner ? `, not ${describe(owner)}` : ''}; this one is not used.${fix}` });
+    return;
+  }
+  for (const r of rows) {
+    const d = s.decls[r]!;
+    checkHints(t, d, h, { start: d.nameStart, end: d.nameEnd });
+  }
+}
+
+/**
+ * The value hints of a declaration: a parameter's from its `@param` (or its
+ * own trailing comment), anything else's from its own comment.
+ */
+export function hintsOf(t: DocTable, s: FileSummary, row: number): DocHints | undefined {
+  const d = s.decls[row];
+  if (!d || !HINTED_KINDS.has(d.kind)) return undefined;
+  const p = PARAM_KINDS.has(d.kind) ? paramDocOf(t, s, row) : undefined;
+  const fromParam = p?.param && (p.param.default || p.param.range || p.param.min || p.param.max) ? p.param : undefined;
+  const h = fromParam ?? docEntryOf(t, row)?.doc.hints;
+  return h && (h.default || h.range || h.min || h.max) ? { ...(h.default ? { default: h.default } : {}), ...(h.range ? { range: h.range } : {}), ...(h.min ? { min: h.min } : {}), ...(h.max ? { max: h.max } : {}) } : undefined;
 }
 
 // ---------------------------------------------------------------- queries

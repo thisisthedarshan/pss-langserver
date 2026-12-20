@@ -20,7 +20,7 @@
  * table. The code signature itself is the caller's: these render the comment.
  */
 
-import type { DocComment, DocParam } from './doxygen';
+import type { DocComment, DocHints, DocParam } from './doxygen';
 import { summaryLine } from './doxygen';
 import { docEntryOf, paramDocOf, type DocTable } from './docTable';
 import type { FileSummary } from './summary';
@@ -33,7 +33,7 @@ const LABEL: Record<string, string> = {
 };
 
 /** `Default: 64 · Range: [1..4096] · Min: 1 · Max: 16`, or '' when the parameter has no hints. */
-export function hintsLine(p: DocParam): string {
+export function hintsLine(p: DocHints): string {
   const out: string[] = [];
   if (p.default) out.push(`Default: \`${p.default.text}\``);
   if (p.range) out.push(`Range: \`${p.range.text}\``);
@@ -58,6 +58,7 @@ export function docMarkdown(doc: DocComment, opts: { params?: boolean } = {}): s
   if (doc.deprecated !== undefined) out.push('**Deprecated**' + (doc.deprecated ? ' ' + doc.deprecated : ''));
   if (doc.brief) out.push(doc.brief);
   if (doc.details) out.push(doc.details);
+  if (doc.hints) out.push(hintsLine(doc.hints));
   if (opts.params !== false) {
     if (doc.tparams.length) out.push('**Template parameters**\n' + doc.tparams.map((p) => '- ' + paramLine(p)).join('\n'));
     if (doc.params.length) out.push('**Parameters**\n' + doc.params.map((p) => '- ' + paramLine(p)).join('\n'));

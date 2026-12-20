@@ -36,6 +36,7 @@ import { checkFile, type IndexProblem } from '../index/checks';
 import { ProjectIndex, type FileId } from '../index/projectIndex';
 import { Resolver } from '../index/resolver';
 import { checkSemantics } from '../index/semanticChecks';
+import { checkHintValues } from '../index/hintChecks';
 import { checkTypes } from '../index/typeChecks';
 import { Typer } from '../index/typer';
 import { Engine } from '../intellisense/engine';
@@ -334,6 +335,7 @@ export class Workspace {
       ...checkTypes(this.typer, file, opts),
       ...checkSemantics(this.typer, file, opts),
       ...(this.engine.docTable(file)?.problems ?? []),
+      ...checkHintValues(this.typer, file, this.textOf(file) ?? '', (f) => this.engine.docTable(f)),
     ];
     const seen = new Set<string>();
     const out: Problem[] = [];

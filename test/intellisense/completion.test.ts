@@ -306,3 +306,21 @@ component pss_top {
 `);
   assert.deepEqual(got, ['depth', 'sub', 'names']);
 });
+
+test('hinted values first: @default, @range bounds (inside open bounds), @min and @max of the target', async () => {
+  const lib = `
+/**
+ * Sets up.
+ * @param len beats @range 1..16 @default 4
+ * @param ch channel @min 0 @max 7
+ */
+function void setup_f(int len, int ch);
+`;
+  const field = '/** Depth. @range [0..32) */\n    rand int depth;';
+  assert.deepEqual((await labels({ 'lib.pss': lib, 'use.pss': `struct s { exec post_solve { setup_f(‸); } }\n` })).slice(0, 3), ['4', '1', '16']);
+  assert.deepEqual((await labels({ 'lib.pss': lib, 'use.pss': `struct s { exec post_solve { setup_f(1, ‸); } }\n` })).slice(0, 2), ['0', '7']);
+  assert.deepEqual((await labels(`struct s {\n    ${field}\n    constraint { depth == ‸; }\n}\n`)).slice(0, 2), ['0', '31']);
+  assert.deepEqual((await labels(`struct s {\n    ${field}\n    exec post_solve { depth = ‸; }\n}\n`)).slice(0, 2), ['0', '31']);
+  // Without hints nothing is added.
+  assert.ok(!(await labels(`struct s { rand int d; constraint { d == ‸; } }\n`)).some((l) => /^\d+$/.test(l)));
+});

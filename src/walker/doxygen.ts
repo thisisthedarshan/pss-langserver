@@ -71,6 +71,14 @@ export interface DocRange extends DocValue {
   hiOpen?: boolean;
 }
 
+/** Value hints: `@default`, `@range`, `@min`, `@max`. */
+export interface DocHints {
+  default?: DocValue;
+  range?: DocRange;
+  min?: DocValue;
+  max?: DocValue;
+}
+
 export interface DocParam {
   name: string;
   nameStart: number;
@@ -139,6 +147,8 @@ export interface DocComment {
   sections: DocSection[];
   /** The text of the `@deprecated` paragraphs (empty string for a bare `@deprecated`). */
   deprecated?: string;
+  /** Value hints written outside a `@param` paragraph: they describe the declaration itself (a field, a constant). */
+  hints?: DocHints;
   /** Every name referred to, by position. */
   refs: DocRef[];
   /** `@file`: the comment documents the file, not what follows it. */
@@ -318,6 +328,8 @@ interface Target {
   see?: true;
   /** The parameters of a `@param`/`@tparam` paragraph (for hints). */
   params?: DocParam[];
+  /** The `@brief` paragraph: like free text, it describes the declaration (its hints are the declaration's). */
+  brief?: true;
   start: number;
 }
 
@@ -431,18 +443,27 @@ class Reader {
         i = pos - 1;
         continue;
       }
-      if (HINT.has(name) && this.cur?.params?.length) {
+      const forParams = !!this.cur?.params?.length;
+      // Outside a @param paragraph a hint is the declaration's, in its description only (not in @return, @note...).
+      if (HINT.has(name) && (forParams || !this.cur || this.cur.free || this.cur.brief)) {
         const ws = /^[ \t]*/.exec(t.slice(after))![0].length;
         const v = (name === 'range' ? RANGE : VALUE).exec(t.slice(after + ws));
         if (!v) continue;
+        // There a range needs two bounds or brackets, so that prose (`@range is unknown`) stays prose.
+        if (!forParams && name === 'range' && !/^[[(]/.test(v[0]) && !BOUNDS.test(v[0])) continue;
         flush(pos, i);
         const s = at + after + ws;
         const value: DocValue = { text: v[0], start: s, end: s + v[0].length };
-        for (const p of this.cur.params) {
-          if (name === 'range') p.range = { ...value, ...splitRange(v[0]) };
-          else p[name as 'default' | 'min' | 'max'] = { ...value };
-          p.end = Math.max(p.end, value.end);
-        }
+        const set = (h: DocHints) => {
+          if (name === 'range') h.range = { ...value, ...splitRange(v[0]) };
+          else h[name as 'default' | 'min' | 'max'] = { ...value };
+        };
+        if (forParams) {
+          for (const p of this.cur!.params!) {
+            set(p);
+            p.end = Math.max(p.end, value.end);
+          }
+        } else set((this.doc.hints ??= {}));
         pos = after + ws + v[0].length;
         i = pos - 1;
         continue;
@@ -522,7 +543,7 @@ class Reader {
     };
     switch (section) {
       case 'brief': {
-        const target: Target = { parts: [], start, done: (md) => this.explicitBrief.push(md) };
+        const target: Target = { parts: [], start, brief: true, done: (md) => this.explicitBrief.push(md) };
         this.cur = target;
         return j;
       }

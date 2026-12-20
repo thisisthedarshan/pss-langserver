@@ -30,6 +30,7 @@
  * values in scope are offered as `a.b` paths, up to three steps, below those.
  */
 
+import { hintNumber, hintsOf } from '../walker/docTable';
 import { isBuiltin, isDecl, isPackage, symKey, type DeclSym, type FileId, type Sym } from '../index/projectIndex';
 import type { From } from '../index/resolver';
 import { TYPE_KINDS } from '../index/resolver';
@@ -49,7 +50,7 @@ const PATH_DEPTH = 3;
 const MAX_PATHS = 200;
 
 /** Ranks: lower sorts first. */
-const RANK = { item: 0, exact: 1, converts: 2, narrows: 3, keywordFit: 4, neutral: 5, path: 6, unknown: 7, keyword: 8, type: 9 } as const;
+const RANK = { hint: -1, item: 0, exact: 1, converts: 2, narrows: 3, keywordFit: 4, neutral: 5, path: 6, unknown: 7, keyword: 8, type: 9 } as const;
 
 const VALUE_KINDS = new Set<Decl['kind']>(['field', 'constField', 'componentField', 'variable', 'parameter', 'iterator', 'index', 'actionHandle', 'pool', 'flowRef', 'resourceRef', 'label', 'covergroupInstance', 'symbolParam']);
 const ASSIGNABLE_KINDS = new Set<Decl['kind']>(['field', 'componentField', 'variable', 'parameter']);
@@ -496,6 +497,34 @@ export class Completer {
     return row >= 0 ? this.r.resolveRef(this.c.file, row).find(isDecl) : undefined;
   }
 
+  /**
+   * The values the target's doc comment suggests, before everything else: its
+   * `@default`, then the bounds of its `@range` (inside an open bound: `[0..32)`
+   * gives 0 and 31) and its `@min` and `@max`.
+   */
+  private hintValues(): void {
+    const sym = this.targetDecl();
+    const table = sym && this.e.docTable(sym.file);
+    const h = sym && table ? hintsOf(table, this.e.index.file(sym.file)!.summary, sym.row) : undefined;
+    if (!sym || !h) return;
+    const name = this.r.decl(sym).name;
+    const add = (text: string | undefined, what: string) => {
+      if (text) this.add({ label: text, rank: RANK.hint, kind: CompletionItemKind.Value, detail: what, doc: `Suggested by the doc comment of '${name}'.` });
+    };
+    const inside = (bound: string | undefined, open: boolean | undefined, step: bigint): string | undefined => {
+      if (bound === undefined || !open) return bound;
+      const v = hintNumber(bound);
+      return v === undefined ? undefined : String(v + step);
+    };
+    add(h.default?.text, '@default');
+    if (h.range) {
+      add(inside(h.range.lo, h.range.loOpen, 1n), `@range ${h.range.text} low bound`);
+      add(inside(h.range.hi, h.range.hiOpen, -1n), `@range ${h.range.text} high bound`);
+    }
+    add(h.min?.text, '@min');
+    add(h.max?.text, '@max');
+  }
+
   /** The reference row of the last element of a `ref_path`. */
   private rowOf(path: Node): number {
     const refs = this.c.summary.refs;
@@ -526,6 +555,7 @@ export class Completer {
         this.add(this.declCandidate(name, s, this.r.decl(s), RANK.item));
       }
     }
+    if (!statement && !assignableOnly) this.hintValues();
     const visible = this.r.visibleNames(this.from);
     for (const [name, syms] of visible) {
       const s = syms[0]!;

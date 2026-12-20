@@ -1,0 +1,131 @@
+/*
+ * Copyright (C) 2026 Darshan(@thisisthedarshan)
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/*
+ * Tests of the hint checks (src/index/hintChecks.ts): constants given to a
+ * field or a parameter outside the `@range`, `@min` or `@max` of its doc
+ * comment. Each expected warning is marked with `/*!hint-range*\/` right
+ * after the value.
+ */
+
+import * as assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { checkProblems, typed } from './harness';
+import { checkHintValues } from '../../src/index/hintChecks';
+import { buildDocTable, type DocTable } from '../../src/walker/docTable';
+import type { FileId } from '../../src/index/projectIndex';
+
+async function run(files: Record<string, string>) {
+  const { p, typer } = await typed(files);
+  const tables = new Map<FileId, DocTable>();
+  const tableOf = (f: FileId) => {
+    let t = tables.get(f);
+    if (!t) {
+      const path = [...p.ids].find(([, id]) => id === f)![0];
+      t = buildDocTable(p.index.file(f)!.summary, p.texts.get(path)!);
+      tables.set(f, t);
+    }
+    return t;
+  };
+  const textOf = (f: FileId) => p.texts.get([...p.ids].find(([, id]) => id === f)![0])!;
+  return { p, check: (f: FileId) => checkHintValues(typer, f, textOf(f), tableOf) };
+}
+
+async function expectProblems(files: Record<string, string>): Promise<void> {
+  const { p, check } = await run(files);
+  const bad = checkProblems(p, check);
+  assert.deepEqual(bad, [], '\n' + bad.join('\n'));
+}
+
+const LIB = `
+package io_p {
+  const int BIG = 40;
+  /** Largest burst. @range 1..16 */
+  const int MAX_BURST = 16;
+  /**
+   * Starts a transfer.
+   * @param len beats @range 1..16 @default 4
+   * @param ch channel @min 0 @max 7
+   */
+  function void start_f(int len, int ch);
+  /** No hints at all. */
+  function void free_f(int v);
+}
+`;
+
+test('arguments: literals, expressions of literals and named constants outside a parameter hint', () =>
+  expectProblems({
+    'lib.pss': LIB,
+    'use.pss': `
+import io_p::*;
+component pss_top {
+  action a {
+    rand int n;
+    exec post_solve {
+      start_f(4, 0);
+      start_f(16, 7);
+      start_f(17/*!hint-range*/, 8/*!hint-range*/);
+      start_f(0/*!hint-range*/, -1/*!hint-range*/);
+      start_f(2 * 9/*!hint-range*/, 3);
+      start_f(BIG/*!hint-range*/, 3);
+      start_f(MAX_BURST, 3);
+      start_f(n, n + 9);
+      free_f(1000);
+    }
+  }
+}
+`,
+  }));
+
+test('fields: assignments and == in constraints, open bounds, @min/@max on their own', () =>
+  expectProblems({
+    'f.pss': `
+component pss_top {
+  action a {
+    /** Queue depth. @range [0..32) */
+    rand int depth;
+    /** Priority. @min 1 */
+    rand int prio;
+    /** Plain. */
+    rand int plain;
+    constraint { depth == 31; depth == 32/*!hint-range*/; 32/*!hint-range*/ == depth; prio == 0/*!hint-range*/; plain == 1000; depth < 100; }
+    exec post_solve {
+      depth = 0;
+      depth = -1/*!hint-range*/;
+      prio = 99999;
+      depth += 100;
+    }
+  }
+}
+`,
+  }));
+
+test('a parameter documented in its own trailing comment', () =>
+  expectProblems({
+    'p.pss': `
+function void set_f(int lane ///< lane index @range 0..3
+);
+component pss_top { action a { exec post_solve { set_f(3); set_f(4/*!hint-range*/); } } }
+`,
+  }));
+
+test('the message gives the value, the hint and where the hint is written', async () => {
+  const { p, check } = await run({ 'lib.pss': LIB, 'use.pss': 'import io_p::*;\ncomponent pss_top { action a { exec post_solve { start_f(BIG, 3); } } }\n' });
+  const [m] = check(p.ids.get('use.pss')!);
+  assert.equal(m!.severity, 2);
+  assert.equal(m!.message, "BIG (= 40), passed for 'len' of start_f(), is outside its documented @range 1..16 (lib.pss:8). Use a value within it, or update the comment if the hint is wrong.");
+});
