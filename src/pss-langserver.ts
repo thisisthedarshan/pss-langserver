@@ -93,9 +93,6 @@ let hasDiagnosticRelatedInformationCapability = false;
 const { documents } = startServer(connection, {
   extraCapabilities: {
     documentFormattingProvider: true,
-    signatureHelpProvider: {
-      triggerCharacters: ['(', ',']
-    },
     semanticTokensProvider: {
       legend: semanticTokensLegend,
       range: false,
@@ -257,84 +254,6 @@ documents.onDidSave(save => {
 connection.onDidChangeWatchedFiles(_change => {
   connection.console.log('We received a file change event');
 });
-
-/* Provide function Signatures */
-connection.onSignatureHelp(
-  (params: SignatureHelpParams): SignatureHelp | null => {
-    const document = documents.get(params.textDocument.uri);
-    if (!document) { return null; }
-
-    const position = params.position;
-    const line = document.getText({
-      start: { line: position.line, character: 0 },
-      end: position
-    });
-
-    // Updated regex to match function name with parameters
-    const match = line.match(/(\w+)\((.*)/);
-    if (!match) { return null; }
-
-    const funcName = match[1];
-
-    // Count commas to determine active parameter
-    var activeParameter = (match[2].match(/,/g) || []).length;
-
-    const refNode = getNodeFromNameArray(pssAST, funcName, objType.FUNCTION_CALL);
-    if (refNode) {
-      const functionInfo: FunctionNode = refNode as FunctionNode;
-
-      const parameters = functionInfo.parameters.map(p =>
-        ParameterInformation.create(p.paramName, `Function parameter of type ${p.paramType}`)
-      );
-
-      if (parameters.length > 0 && (parameters[parameters.length - 1].label === "...args" || parameters[parameters.length - 1].label?.toString().includes("...")) && activeParameter > parameters.length - 1) {
-        activeParameter = parameters.length - 1;
-      }
-
-      const params: string = functionInfo.parameters
-        .map(param => `${param.paramType} ${param.paramName}`)
-        .join(", ");
-
-      const document: string = (typeof functionInfo.comments === 'string') ? functionInfo.comments : buildMarkdownComment(functionInfo.comments);
-
-      const signature = SignatureInformation.create(
-        `${functionInfo.platformQualifier} function ${functionInfo.returnType} ${functionInfo.name} (${params})`,
-        document,
-        ...parameters
-      );
-
-      return {
-        signatures: [signature],
-        activeSignature: 0,
-        activeParameter
-      };
-    }
-
-    const funcInfo = builtInSignatures[funcName];
-    if (!funcInfo) { return null; }
-
-    const parameters = funcInfo.parameters.map(p =>
-      ParameterInformation.create(p.label, p.documentation)
-    );
-
-    /* This hack simply ensures that the function signature helper respects varargs... */
-    if (parameters[parameters.length - 1].label === "...args" && activeParameter > parameters.length - 1) {
-      activeParameter = parameters.length - 1;
-    }
-
-    const signature = SignatureInformation.create(
-      funcInfo.signature,
-      funcInfo.documentation + `\nPart of \`${funcInfo.package}\``,
-      ...parameters
-    );
-
-    return {
-      signatures: [signature],
-      activeSignature: 0,
-      activeParameter
-    };
-  }
-);
 
 /* Provide semantic tokens to the client */
 connection.languages.semanticTokens.on((params: SemanticTokensParams): SemanticTokens => {

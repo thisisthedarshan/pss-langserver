@@ -158,3 +158,21 @@ test('plainSnippet keeps placeholder text and drops tab stops', async () => {
   assert.equal(plainSnippet('f(${1:a}, ${2:b})$0'), 'f(a, b)');
   assert.equal(plainSnippet('x ${1|in,out|} \\$y $'), 'x in $y $');
 });
+
+test('signature help: the function from another file, the active parameter and its doc', async () => {
+  const c = await startClient({ 'lib.pss': '/** Adds.\n * @param a the first\n * @param b the second */\nfunction int add_f(int a, int b);\n' });
+  try {
+    const uri = await c.open('use.pss', 'struct s { exec post_solve { int n = add_f(1, ); } }\n');
+    await c.waitDiagnostics(uri);
+    type Help = { signatures: { label: string; parameters: { label: [number, number]; documentation?: { value: string } }[] }[]; activeParameter: number };
+    const h = (await c.rpc.sendRequest('textDocument/signatureHelp', { textDocument: { uri }, position: { line: 0, character: 46 } })) as Help;
+    const sig = h.signatures[0]!;
+    assert.equal(h.activeParameter, 1);
+    const [a, b] = sig.parameters[1]!.label;
+    assert.equal(sig.label.slice(a, b), 'int b');
+    assert.match(sig.parameters[1]!.documentation!.value, /the second/);
+    assert.equal(await c.rpc.sendRequest('textDocument/signatureHelp', { textDocument: { uri }, position: { line: 0, character: 12 } }), null);
+  } finally {
+    c.close();
+  }
+});

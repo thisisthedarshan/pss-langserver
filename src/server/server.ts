@@ -30,6 +30,7 @@ import {
   type Connection,
   type Diagnostic,
   type Hover,
+  type SignatureHelp,
   type CompletionItem,
   type CompletionList,
   InsertTextFormat,
@@ -105,6 +106,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
         textDocumentSync: TextDocumentSyncKind.Incremental,
         hoverProvider: true,
         completionProvider: { triggerCharacters: ['.', ':', '(', ',', ' '] },
+        signatureHelpProvider: { triggerCharacters: ['(', ','], retriggerCharacters: [')'] },
         workspace: { workspaceFolders: { supported: true } },
       },
     };
@@ -160,6 +162,12 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
         };
       }),
     };
+  });
+
+  connection.onSignatureHelp(async (p): Promise<SignatureHelp | null> => {
+    const where = await at(p.textDocument.uri, p.position);
+    // Offsets in a signature are within its label, so they pass through as they are.
+    return (where && workspace.engine.signatureHelp(where.file, where.offset)) ?? null;
   });
 
   documents.listen(connection);

@@ -71,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `npm run test:server`: the server tested over LSP on in-memory streams, as an editor talks to it.
 - Hover comes from the new engine: the declaration with its modifiers, where it lives and its rendered doc comment, for names in every file of the workspace. The ANTLR hover provider (`src/providers/hoverProvider.ts`) is removed.
 - Completion comes from the new engine: candidates of the expected type first, members after `.` and `::`, enum items, typed snippets for functions, each with a text edit over the word at the cursor. For clients without snippet support the snippets are sent as plain text. The ANTLR completion providers (`src/providers/autoCompletion*.ts`) are removed.
+- Signature help comes from the new engine: user functions from any file of the workspace, built-in functions and methods, the active parameter found from the syntax tree rather than by counting commas on the line, and each parameter's `@param` text. The regex-based handler is removed.
 ### Deprecated
 
 - The ANTLR grammar (`src/grammar/antlr/`), its generated parser (`src/grammar/pss*.ts`, `src/grammar/doxygen*.ts`) and the parser built on it (`src/parser/`). They are replaced by the Tree-sitter grammar and the walkers, and kept as a reference until the language server has moved over.
