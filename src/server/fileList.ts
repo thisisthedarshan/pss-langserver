@@ -18,14 +18,16 @@
 /*
  * File lists (`*.f`, `*.psf`): the files of one project, in source order.
  *
- * Plain text, whitespace-separated tokens. A token is a path, or `-pss`
- * followed by a path; `-f`/`-F` followed by a path includes another list
- * (a cycle is reported and broken). `//` and `#` start a comment to the end
- * of the line; paths may be quoted; `$VAR` and `${VAR}` are replaced from the
- * environment. Relative paths are relative to the directory of the list
- * that names them. Paths that do not end in `.pss` (C or SystemVerilog
- * sources the same list feeds another tool) are ignored, and so are other
- * options, which are reported.
+ * Plain text, tokens separated by spaces or line breaks. A token is a path,
+ * or `-pss` followed by a path; `-f`/`-F` followed by a path, or a path
+ * ending in `.f` or `.psf` on its own, includes another list (a cycle is
+ * reported and broken). `//` and `#` start a comment to the end of the line;
+ * paths may be quoted; `$VAR` and `${VAR}` are replaced from the environment,
+ * and a path naming a variable that is not set is reported and skipped.
+ * Relative paths are relative to the directory of the list that names them.
+ * Paths that do not end in `.pss` (C or SystemVerilog sources the same list
+ * feeds another tool) are ignored, and so are other options, which are
+ * reported.
  */
 
 import * as path from 'path';
@@ -64,21 +66,35 @@ export function readFileList(listPath: string, read: (p: string) => string | und
     out.lists.push(list);
     const dir = path.dirname(list);
     const abs = (p: string) => path.resolve(dir, p);
-    const toks = tokens(text, env);
+    const toks = tokens(text);
+    /** The token with its variables replaced, or undefined (reported) when one is not set. */
+    const expand = (raw: string): string | undefined => {
+      const unset = [...raw.matchAll(VARIABLE)].map((m) => m[1] ?? m[2]!).filter((v) => env[v] === undefined);
+      if (unset.length) {
+        out.problems.push({ list, message: `${raw} is skipped: the environment variable${unset.length > 1 ? 's' : ''} ${unset.map((v) => '$' + v).join(', ')} ${unset.length > 1 ? 'are' : 'is'} not set.` });
+        return undefined;
+      }
+      return raw.replace(VARIABLE, (_, a: string | undefined, b: string | undefined) => env[a ?? b!]!);
+    };
     for (let i = 0; i < toks.length; i++) {
       const t = toks[i]!;
       if (t === '-pss' || t === '-f' || t === '-F') {
-        const arg = toks[++i];
-        if (arg === undefined) {
+        const raw = toks[++i];
+        if (raw === undefined) {
           out.problems.push({ list, message: `${t} at the end of the list has no path.` });
           break;
         }
+        const arg = expand(raw);
+        if (arg === undefined) continue;
         if (t === '-pss') add(abs(arg));
         else visit(abs(arg), [...stack, list]);
       } else if (t.startsWith('-') || t.startsWith('+')) {
         out.problems.push({ list, message: `Option ${t} is not used by the PSS language server and is skipped.` });
       } else {
-        add(abs(t));
+        const arg = expand(t);
+        if (arg === undefined) continue;
+        if (isFileList(arg)) visit(abs(arg), [...stack, list]);
+        else add(abs(arg));
       }
     }
   };
@@ -91,14 +107,15 @@ export function readFileList(listPath: string, read: (p: string) => string | und
   return out;
 }
 
-/** The tokens of a list: comments dropped, quotes removed, environment variables replaced. */
-function tokens(text: string, env: NodeJS.ProcessEnv): string[] {
+const VARIABLE = /\$\{(\w+)\}|\$(\w+)/g;
+
+/** The tokens of a list: comments dropped, quotes removed. */
+function tokens(text: string): string[] {
   const out: string[] = [];
   const re = /"([^"]*)"|'([^']*)'|(\/\/|#)[^\n]*|(\S+)/g;
   for (let m = re.exec(text); m; m = re.exec(text)) {
     if (m[3]) continue;
-    const raw = m[1] ?? m[2] ?? m[4]!;
-    out.push(raw.replace(/\$\{(\w+)\}|\$(\w+)/g, (_, a: string | undefined, b: string | undefined) => env[a ?? b!] ?? ''));
+    out.push(m[1] ?? m[2] ?? m[4]!);
   }
   return out;
 }

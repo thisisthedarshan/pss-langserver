@@ -37,6 +37,18 @@ test('file list: -pss, nesting, comments, quotes, variables; other paths and opt
   assert.deepEqual(l.problems.map((p) => p.message.split(' ').slice(0, 2).join(' ')), ['Option +incdir+x', 'top.f includes']);
 });
 
+test('file list: one path per line, a bare list path includes it, unset variables are reported and skipped', () => {
+  const files: Record<string, string> = {
+    '/w/top.f': 'path1.pss\npath2.pss\ncommon.f\n$UNSET_DIR/x.pss\n${LAB}/lab.psf\n',
+    '/w/common.f': 'common/a.pss\n',
+    '/w/labs/lab.psf': 'l.pss\n',
+  };
+  const l = readFileList('/w/top.f', (p) => files[p], { LAB: 'labs' });
+  assert.deepEqual(l.files, ['/w/path1.pss', '/w/path2.pss', '/w/common/a.pss', '/w/labs/l.pss']);
+  assert.deepEqual(l.lists, ['/w/top.f', '/w/common.f', '/w/labs/lab.psf']);
+  assert.deepEqual(l.problems.map((p) => p.message), ['$UNSET_DIR/x.pss is skipped: the environment variable $UNSET_DIR is not set.']);
+});
+
 test('project scope: lists limit what a file sees; the nearest of duplicates wins; relatedness', () => {
   const s = new ProjectScope();
   const p = (x: string) => path.join('/w', x);
@@ -85,6 +97,33 @@ test('a file list makes a project: its files see only each other', async () => {
   try {
     const d = await c.waitDiagnostics(await c.open('labs/a/use.pss', use));
     assert.deepEqual(d.map((x) => x.code), ['unresolved-type']);
+  } finally {
+    await c.close();
+  }
+});
+
+test('file lists: the lists no other list includes are offered; PSS.primaryFileList makes one of them the project', async () => {
+  const c = await startClient({
+    'common.f': 'common/base.pss\n',
+    'lab_a.f': 'common.f\nlabs/a/a.pss\n',
+    'lab_b.f': '-f common.f\nlabs/b/b.pss\n',
+    'common/base.pss': 'component pss_top {}\n',
+    'labs/a/a.pss': 'struct a_s {}\n',
+    'labs/b/b.pss': 'struct b_s {}\n',
+  });
+  try {
+    const sent: unknown[] = [];
+    c.rpc.onNotification('pss/fileLists', (p: unknown) => sent.push(p));
+    const all = await c.rpc.sendRequest('pss/fileLists');
+    assert.deepEqual(all, { lists: [path.join(c.root, 'lab_a.f'), path.join(c.root, 'lab_b.f')] });
+    assert.equal(c.server.workspace.index.scope.allLists().size, 3);
+    await c.rpc.sendNotification('workspace/didChangeConfiguration', { settings: { PSS: { primaryFileList: 'lab_b.f' } } });
+    await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual([...c.server.workspace.index.scope.allLists().keys()], [path.join(c.root, 'lab_b.f')]);
+    assert.deepEqual(sent, [{ lists: [path.join(c.root, 'lab_a.f'), path.join(c.root, 'lab_b.f')], primary: path.join(c.root, 'lab_b.f') }]);
+    await c.rpc.sendNotification('workspace/didChangeConfiguration', { settings: { PSS: { primaryFileList: 'missing.f' } } });
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(c.server.workspace.index.scope.allLists().size, 3, 'a primary that is not a list means every list');
   } finally {
     await c.close();
   }

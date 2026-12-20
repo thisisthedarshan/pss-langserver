@@ -42,12 +42,14 @@ export class Formatting {
   private readonly settings = new Map<string, Promise<FormatOptions>>();
 
   constructor(private readonly connection: Connection, private readonly documents: TextDocuments<TextDocument>, private readonly workspace: Workspace) {
-    connection.onDidChangeConfiguration((change) => {
-      this.settings.clear();
-      if (!this.configurable) this.pushed = asRecord(change.settings?.PSS);
-    });
     documents.onDidClose((e) => this.settings.delete(e.document.uri));
     connection.onDocumentFormatting((p) => this.format(p.textDocument.uri));
+  }
+
+  /** The PSS settings changed: `settings` is what the client pushed, if it pushes them. */
+  changed(settings: unknown): void {
+    this.settings.clear();
+    if (!this.configurable) this.pushed = asRecord(asRecord(settings).PSS);
   }
 
   initialize(params: InitializeParams): void {
@@ -86,4 +88,4 @@ export class Formatting {
   }
 }
 
-const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
+export const asRecord = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});

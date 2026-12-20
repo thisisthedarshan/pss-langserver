@@ -92,8 +92,16 @@ export interface WorkspaceOptions {
   onUpdate?: (uris: string[], interfaceChanged: boolean) => void;
   /** A message for the server log (file-list problems). */
   log?: (message: string) => void;
+  /** Called when the file lists that can be the project, or the one chosen, change. */
+  onLists?: (lists: FileLists) => void;
   /** Grammar file, for tests. */
   wasmPath?: string;
+}
+
+/** The file lists no other list includes, and the one chosen as the project (PSS.primaryFileList). */
+export interface FileLists {
+  lists: string[];
+  primary?: string;
 }
 
 export class Workspace {
@@ -134,6 +142,7 @@ export class Workspace {
     const lists: string[] = [];
     for (const root of this.roots) scan(root, files, Infinity, Infinity, lists);
     this.listFiles = lists;
+    this.loaded = true;
     await this.indexFiles([...files, ...this.readLists()], false);
   }
 
@@ -147,6 +156,7 @@ export class Workspace {
   private readLists(): string[] {
     const named: string[] = [];
     for (const list of [...this.index.scope.allLists().keys()]) this.index.scope.removeList(list);
+    const read = new Map<string, { files: string[]; problems: string[]; includes: string[] }>();
     for (const list of this.listFiles) {
       const l = readFileList(list, (p) => {
         try {
@@ -157,12 +167,45 @@ export class Workspace {
       });
       const files = l.files.map(realPath);
       if (!files.length) continue; // a Fortran source, or a list for another tool
-      this.index.scope.setList(list, files);
-      named.push(...files);
-      for (const pr of l.problems) this.opts.log?.(`${path.basename(pr.list)}: ${pr.message}`);
+      read.set(list, { files, problems: l.problems.map((pr) => `${path.basename(pr.list)}: ${pr.message}`), includes: l.lists.slice(1).map(realPath) });
+    }
+    const included = new Set([...read.values()].flatMap((r) => r.includes));
+    const top = [...read.keys()].filter((l) => !included.has(l)).sort();
+    const primary = this.primaryList !== undefined && top.includes(this.primaryList) ? this.primaryList : undefined;
+    for (const [list, r] of read) {
+      // With a primary list, it alone (with the lists it includes) is the project.
+      if (primary !== undefined && list !== primary) continue;
+      this.index.scope.setList(list, r.files);
+      named.push(...r.files);
+      for (const m of r.problems) this.opts.log?.(m);
     }
     this.index.scopeChanged();
+    const lists: FileLists = { lists: top, primary };
+    if (JSON.stringify(lists) !== JSON.stringify(this.lists)) {
+      this.lists = lists;
+      this.opts.onLists?.(lists);
+    }
     return named;
+  }
+
+  /** The list chosen as the project, or undefined for every list. */
+  private primaryList: string | undefined;
+  private lists: FileLists = { lists: [] };
+  private loaded = false;
+
+  /** The file lists that can be the project, and the one that is. */
+  fileLists(): FileLists {
+    return this.lists;
+  }
+
+  /** Makes `list` (absolute) the project, or every list when undefined or not one of {@link fileLists}. */
+  setPrimaryList(list: string | undefined): void {
+    const p = list === undefined ? undefined : realPath(list);
+    if (p === this.primaryList) return;
+    this.primaryList = p;
+    if (!this.loaded) return; // load() reads the lists with it
+    for (const f of this.readLists()) if (this.index.fileId(f) === undefined && !this.docByPath(f)) this.indexDisk(f);
+    this.opts.onUpdate?.(this.openUris(), true);
   }
 
   /** Summarizes files from disk, yielding to the event loop between chunks. */

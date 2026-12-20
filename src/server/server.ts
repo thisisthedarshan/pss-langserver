@@ -44,7 +44,8 @@ import {
   type Range,
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
-import { Formatting } from './formatting';
+import { asRecord, Formatting } from './formatting';
+import * as path from 'path';
 import { fileURLToPath } from 'url';
 import { Workspace, type Position } from './workspace';
 import type { BitLink } from '../intellisense/protocol';
@@ -80,6 +81,9 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
   const workspace = new Workspace({
     log: (m) => connection.console.log(m),
     ...(opts.wasmPath ? { wasmPath: opts.wasmPath } : {}),
+    onLists: (lists) => {
+      if (initialized) void connection.sendNotification('pss/fileLists', lists);
+    },
     onUpdate: (uris, interfaceChanged) => {
       for (const u of uris) pending.add(u);
       refreshTokens ||= interfaceChanged;
@@ -88,6 +92,27 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
   });
 
   const formatting = new Formatting(connection, documents, workspace);
+  let initialized = false;
+  let configurable = false;
+  let firstFolder: string | undefined;
+
+  /** Applies PSS.primaryFileList: a path, absolute or relative to the first workspace folder. */
+  const primaryFromSettings = (pss: unknown): void => {
+    const v = asRecord(pss).primaryFileList;
+    workspace.setPrimaryList(typeof v === 'string' && v.trim() !== '' ? path.resolve(firstFolder ?? '.', v.trim()) : undefined);
+  };
+  const pullSettings = (): void => {
+    if (configurable) void connection.workspace.getConfiguration({ section: 'PSS' }).then(primaryFromSettings, () => undefined);
+  };
+  connection.onDidChangeConfiguration((change) => {
+    formatting.changed(change.settings);
+    if (configurable) pullSettings();
+    else primaryFromSettings(asRecord(change.settings).PSS);
+  });
+  connection.onRequest('pss/fileLists', async () => {
+    await workspace.ready;
+    return workspace.fileLists();
+  });
 
   const publish = (): void => {
     flush = undefined;
@@ -120,6 +145,8 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     workspace.standardTokenTypes = useStandardTokenTypes(params);
     bitEdits = bitEditOption(params);
     formatting.initialize(params);
+    configurable = !!params.capabilities.workspace?.configuration;
+    firstFolder = folders[0];
     opts.onInitialize?.(params);
     const legend = semanticTokensLegend(workspace.standardTokenTypes);
     workspace.start(folders).catch((e: Error) => connection.console.error(`indexing failed: ${e.stack}`));
@@ -143,6 +170,8 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
   connection.onInitialized(() => {
     if (watchDynamic) void connection.client.register(DidChangeWatchedFilesNotification.type, { watchers: [{ globPattern: '**/*.{pss,f,psf}' }] });
     formatting.initialized();
+    initialized = true;
+    pullSettings();
     opts.onInitialized?.();
   });
 
