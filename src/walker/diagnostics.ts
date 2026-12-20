@@ -33,6 +33,11 @@ export function collectDiagnostics(root: Node, text: string, out: SyntaxDiagnost
       return;
     }
     if (n.isError) {
+      const known = explain(n, text);
+      if (known) {
+        out.push(known);
+        return;
+      }
       const near = text.slice(n.startIndex, Math.min(n.endIndex, n.startIndex + 40)).split(/\r?\n/)[0]!.trim();
       out.push({ start: n.startIndex, end: n.endIndex, severity: 1, code: 'syntax', message: near ? `Syntax error near '${near}'` : 'Syntax error' });
       for (const c of n.children) if (c.isMissing) go(c);
@@ -43,4 +48,27 @@ export function collectDiagnostics(root: Node, text: string, out: SyntaxDiagnost
   };
   go(root);
   out.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * A clearer message for errors the grammar cannot name: `rand` on a component
+ * field (`component c { rand int x; }`), which the component grammar has no
+ * place for.
+ */
+function explain(n: Node, text: string): SyntaxDiagnostic | undefined {
+  const body = n.parent?.type === 'component_data_declaration' ? n.parent.parent : n.parent;
+  if (body?.type !== 'component_body') return undefined;
+  const next = n.nextNamedSibling;
+  if (next?.type !== 'component_data_declaration' && next?.type !== 'data_declaration') return undefined;
+  const words = text.slice(n.startIndex, n.endIndex);
+  const at = /\brand\b/.exec(words);
+  if (!at || /[^\s\w]/.test(words)) return undefined;
+  const start = n.startIndex + at.index;
+  return {
+    start,
+    end: start + 4,
+    severity: 1,
+    code: 'misplaced',
+    message: "'rand' is not allowed on a component field: component fields are not random (LRM 9.1.4.1 a). Remove 'rand'; a value that must be randomized belongs in an action or a struct.",
+  };
 }

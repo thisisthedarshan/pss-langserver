@@ -301,3 +301,15 @@ test('declarations inside ERROR nodes are never interface declarations', async (
   const { s } = await summarizeText('component c { exec body { int l = f(1, }\n action b { } }');
   for (const d of s.decls) if (d.name === 'l') assert.equal(d.iface, -1);
 });
+
+test('rand on a component field gets a message with its cause (LRM 9.1.4.1 a), the field is still declared', async () => {
+  for (const src of ['component c {\n  rand int x;\n}\n', 'component c {\n  public rand int x;\n}\n', 'extend component c {\n  rand int x;\n}\n']) {
+    const { s } = await summarizeText(src);
+    assert.deepEqual(s.diagnostics.map((d) => [d.code, src.slice(d.start, d.end)]), [['misplaced', 'rand']], src);
+    assert.match(s.diagnostics[0]!.message, /component fields are not random \(LRM 9\.1\.4\.1 a\)/);
+    assert.equal(declsNamed(s, 'x').length, 1);
+  }
+  // Elsewhere rand is legal, and other errors keep the plain message.
+  assert.deepEqual((await summarizeText('struct s { rand int x; }\n')).s.diagnostics, []);
+  assert.match((await summarizeText('component c {\n  int + x;\n}\n')).s.diagnostics[0]!.message, /^Syntax error/);
+});

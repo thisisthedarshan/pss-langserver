@@ -26,7 +26,7 @@
  */
 
 /** Bumped whenever the shape or meaning of a summary changes (cached summaries are then rebuilt). */
-export const SUMMARY_VERSION = 3;
+export const SUMMARY_VERSION = 4;
 
 export type ScopeKind =
   | 'file' | 'package' | 'component' | 'action' | 'struct' | 'monitor' | 'enum' | 'annotation'

@@ -55,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Modifiers: declaration, readonly (`const`, constant template parameters, the built-in attributes the tool sets), static, abstract, deprecated (`@deprecated` in the doc comment), modification (writes), defaultLibrary (the core library and built-in methods), and inactive: each line of a `compile if` branch whose condition folds to the other value is one `comment` token with that modifier.
   - Columns are UTF-16 units; delta results are one edit on token boundaries.
 - The names of annotation parameters (`@note_a {.text = "x"}`, 7.13) and covergroup port maps (`cg_c cov (.v(x))`, 15.2) resolve to the fields of that annotation or the ports of that covergroup.
+- `rand` on a component field (`component c { rand int x; }`) is reported with its cause instead of a bare syntax error: component fields are not random (LRM 9.1.4.1 a). The field is still declared.
 - `npm run test:intellisense`: tests of each completion context, signature help, hover and semantic tokens, a run that requests all three at every fifth offset of the walker's golden files and the corpus without a throw or a change to the index, and a timing bound on a 3,000-line file (about 50 ms per completion).
 
 ### Deprecated
