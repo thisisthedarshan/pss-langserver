@@ -145,25 +145,24 @@ function spacing(a: Tok, b: Tok, orig: string): string {
   return kept;
 }
 
-const clamp = (n: number): number => Math.min(n, 3);
 
 /** Line breaks between two tokens (0: same line), Google style (spec goal 1). */
 function breaks(a: Tok, b: Tok, n: number, parenDepth: number, inList: boolean): number {
-  if (a.type === 'comment' && a.text.startsWith('//')) return clamp(Math.max(n, 1));
-  if (b.type === 'comment') return clamp(n);
-  if (b.text === '{' && isBlockBrace(b)) return a.type === 'comment' ? clamp(Math.max(n, 1)) : 0;
+  if (a.type === 'comment' && a.text.startsWith('//')) return Math.max(n, 1);
+  if (b.type === 'comment') return n;
+  if (b.text === '{' && isBlockBrace(b)) return a.type === 'comment' ? Math.max(n, 1) : 0;
   if (a.text === '{' && isBlockBrace(a)) {
     const empty = b.text === '}' && b.node.parent?.id === a.node.parent?.id && n === 0;
-    return empty ? 0 : clamp(Math.max(n, 1));
+    return empty ? 0 : Math.max(n, 1);
   }
-  if (b.text === '}' && isBlockBrace(b)) return clamp(Math.max(n, 1));
+  if (b.text === '}' && isBlockBrace(b)) return Math.max(n, 1);
   if (a.text === '}' && isBlockBrace(a)) {
     if (b.text === 'else' || b.text === ';' || b.text === ',' || b.text === ')') return 0;
-    if (b.text === 'while') return clamp(n);
-    return clamp(Math.max(n, 1));
+    if (b.text === 'while') return n;
+    return Math.max(n, 1);
   }
-  if (a.text === ';' && parenDepth === 0 && !inList) return clamp(Math.max(n, 1));
-  return clamp(n);
+  if (a.text === ';' && parenDepth === 0 && !inList) return Math.max(n, 1);
+  return n;
 }
 
 interface Open { tok: Tok; kind: 'brace' | 'paren'; block: number; openIndent: number; anchor?: Line['anchor'] }
@@ -247,7 +246,9 @@ export function layoutLines(text: string, toks: Tok[], verbatim: Set<number>, o:
         line = startLine(i, verbatim.has(b.row) ? segs[segs.length - 1] : undefined);
         newLine = false;
       } else sep = gap;
-    } else if (a) {
+    } else if (!a) {
+      for (let j = 0; j < n; j++) blank();
+    } else {
       const top = stack[stack.length - 1];
       const k = breaks(a, b, n, parens(), top?.kind === 'brace' && !isBlockBrace(top.tok));
       if (k > 0) {
@@ -348,7 +349,7 @@ function pass(src: string, parse: Parse, o: FormatOptions): { out: string; toks:
     let out = renderLines(wrapLines(lines, o));
     const tail = src.slice(toks[toks.length - 1].end);
     if (verbatim.has(toks[toks.length - 1].endRow)) out += tail;
-    else if (tail.includes('\n')) out += '\n';
+    else out += '\n'.repeat((tail.match(/\n/g) ?? []).length);
     return { out, toks };
   } finally {
     tree.delete();

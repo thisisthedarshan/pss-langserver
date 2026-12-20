@@ -127,6 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `command:` links written in doc comments are made inert in hovers, completion documentation and signature help, so a client that trusts the server's own command links never runs one from a file.
 - Completion after `constraint ` (the one-item form, `constraint x == 4;`), after `->` and after an `if (...)` or `foreach (...)` head in a constraint offers what a constraint block does: the fields, random ones first, and the constraint keywords. It offered only `true`, `false` and bool values.
 - Domain check: comparisons joined by `&&` (`x > 1000 && x < 10`) are checked each on its own, then together per field: bounds that leave no value of the domain (or none at all, `x > 5 && x < 3`) are an error on the whole constraint.
+- The formatter keeps every blank line the user wrote, between comments and at the start and end of the file too, instead of keeping at most two.
 
 ## [0.4.2] - 2025-05-14
 

@@ -121,9 +121,13 @@ test('continuation lines: call arguments one indent past the name, others two le
     '}'));
 });
 
-test('keeps CRLF and caps blank lines at two', async () => {
-  const r = await fmt('component c {\r\n\r\n\r\n\r\n\r\nint a;\r\n}\r\n');
-  assert.equal(r.text, 'component c {\r\n\r\n\r\n    int a;\r\n}\r\n');
+test('keeps CRLF and every blank line, between comments too', async () => {
+  const r = await fmt('component c {\r\n\r\n\r\n\r\n\r\nint a;\r\n// x\r\n\r\n\r\n\r\n// y\r\n}\r\n');
+  assert.equal(r.text, 'component c {\r\n\r\n\r\n\r\n\r\n    int a;\r\n    // x\r\n\r\n\r\n\r\n    // y\r\n}\r\n');
+});
+
+test('keeps blank lines at the start and end of the file', async () => {
+  assert.equal((await fmt('\n\ncomponent c {}\n\n\n')).text, '\n\ncomponent c {}\n\n\n');
 });
 
 test('refuses when the result would parse to other tokens', async () => {
