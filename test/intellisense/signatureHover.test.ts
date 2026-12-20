@@ -23,7 +23,6 @@
 import * as assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CURSOR, setup } from './harness';
-import { rewriteLiteral } from '../../src/intellisense/hoverExtras';
 import type { BitEdit } from '../../src/intellisense/protocol';
 
 const MODEL = `
@@ -151,23 +150,7 @@ test('hover: a number in decimal, hex and binary, in the smallest of 8, 16, 32, 
   assert.match((await num('0|17'))!, /Decimal\*\* \| `15`/); // a leading 0 is octal
 });
 
-test('rewriteLiteral: a new value in the literal\'s own base, case, digit count and grouping', () => {
-  assert.equal(rewriteLiteral('16', 0n), '0');
-  assert.equal(rewriteLiteral('1_000', 1001n), '1_001');
-  assert.equal(rewriteLiteral('0x1F', 0x3fn), '0x3F');
-  assert.equal(rewriteLiteral('0xff', 0xfen), '0xfe');
-  assert.equal(rewriteLiteral('0x00_FF', 0x1ffn), '0x01_FF');
-  assert.equal(rewriteLiteral('0b0101', 7n), '0b0111');
-  assert.equal(rewriteLiteral('017', 14n), '016');
-  assert.equal(rewriteLiteral("12'h123", 0x923n), "12'h923");
-  assert.equal(rewriteLiteral("8'sh80", 0n), "8'sh00");
-  assert.equal(rewriteLiteral("'d10", 11n), "'d11");
-  assert.equal(rewriteLiteral("16'b1010_1010", 0xabn), "16'b1010_1011");
-  assert.equal(rewriteLiteral('x', 1n), undefined);
-  assert.equal(rewriteLiteral('5', -1n), undefined);
-});
-
-test('hover: with a link maker, each bit that can change links to the literal with that bit flipped', async () => {
+test('hover: with a link maker, each bit that can change links to the literal, the bit and the width', async () => {
   const links = async (lit: string) => {
     const s = await setup(at(`int v = ${lit.replace('|', CURSOR)};`));
     const edits: BitEdit[] = [];
@@ -181,18 +164,15 @@ test('hover: with a link maker, each bit that can change links to the literal wi
   assert.match(n.md, /\*Click a bit to flip it\.\*$/);
   assert.equal(n.edits.length, 8);
   const at16 = n.text.indexOf('int v = 16') + 8;
-  assert.deepEqual(n.bit(4), { start: at16, end: at16 + 2, old: '16', text: '0', bit: 4 });
-  assert.equal(n.bit(0)!.text, '17');
-  // the literal keeps its style
-  assert.equal((await links('0xf|f')).bit(7)!.text, '0x7f');
+  assert.deepEqual(n.bit(4), { start: at16, end: at16 + 2, old: '16', bit: 4, width: 8 });
   // a sized literal: only its own bits
   const sized = await links("12'h12|3");
   assert.equal(sized.edits.length, 12);
-  assert.equal(sized.bit(11)!.text, "12'h923");
+  assert.deepEqual([sized.bit(11)!.old, sized.bit(11)!.width], ["12'h123", 16]);
   assert.equal(sized.bit(12), undefined);
-  // a negative number: the new bits are read back as a signed number, minus and all
+  // a negative number: the minus is part of what changes
   const neg = await links('-|5');
-  assert.deepEqual([neg.bit(0)!.old, neg.bit(0)!.text, neg.bit(7)!.text], ['-5', '-6', '123']);
+  assert.equal(neg.bit(7)!.old, '-5');
   assert.equal(neg.bit(0)!.start, neg.text.indexOf('int v = -5') + 8);
   // a literal too wide for its size is not edited bit by bit
   const bad = await links("4'hF|F");
@@ -201,5 +181,23 @@ test('hover: with a link maker, each bit that can change links to the literal wi
   // 64 bits: links in each row of the table
   const wide = await links('0xDEAD_BEEF_CA|FE');
   assert.equal(wide.edits.length, 64);
-  assert.equal(wide.bit(63)!.text, '0x8000_DEAD_BEEF_CAFE');
+  assert.equal(wide.bit(63)!.width, 64);
 });
+
+test('hover: a minus belongs to the number only when it is a sign, whatever the operator before it', async () => {
+  const old = async (stmt: string) => {
+    const s = await setup(`component c { action a { int v; int a; exec post_solve { ${stmt.replace('^', CURSOR)} } } }`);
+    const edits: BitEdit[] = [];
+    const h = s.engine.hover(s.file, s.offset, (e) => (edits.push(e), 'command:flip'));
+    return [edits[0]?.old, /negative/.test(h?.contents.value ?? '')];
+  };
+  // a sign: right after `=`, a compound assignment, another operator or a parenthesis
+  for (const stmt of ['v = -^5;', 'v=-^5;', 'v = - ^5;', 'v += -^5;', 'v+=-^5;', 'v -= -^5;', 'v-=-^5;', 'v <<= -^5;', 'v |= -^5;', 'v &= -^5;', 'v = a - -^5;', 'v = a*-^5;', 'v = (-^5);', 'v = f(1, -^5);']) {
+    assert.deepEqual(await old(stmt), [stmt.includes('- ^') ? '- 5' : '-5', true], stmt);
+  }
+  // a subtraction or `-=`: the number alone, positive
+  for (const stmt of ['v = a-^5;', 'v = a - ^5;', 'v -= ^5;', 'v-=^5;', 'v >>= ^5;', 'v = (a)-^5;', 'v = a[1]-^5;']) {
+    assert.deepEqual(await old(stmt), ['5', false], stmt);
+  }
+});
+

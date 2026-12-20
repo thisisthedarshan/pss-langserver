@@ -88,16 +88,20 @@ export interface Hover {
   links?: true;
 }
 
-/** One bit of a number literal flipped: the text to put in place of `old` at the offsets. */
+/**
+ * One bit of a number literal to flip: the literal (`old`, with its minus
+ * when it has one) at the offsets, the bit, and the width the hover shows it
+ * in. The client works out the new text.
+ */
 export interface BitEdit {
   start: number;
   end: number;
   old: string;
-  text: string;
   bit: number;
+  width: number;
 }
 
-/** The link target (a `command:` URI) that applies a bit edit. */
+/** The link target (a `command:` URI) that flips a bit. */
 export type BitLink = (edit: BitEdit) => string;
 
 export interface SemanticTokensLegend {

@@ -276,8 +276,8 @@ export function useStandardTokenTypes(params: InitializeParams): boolean {
 
 /**
  * The initialization option `numberBitEdits: { command, token }`: the client
- * runs `command` to flip a bit of a number literal, and the number hover
- * puts a link to it on each bit. The token, which only the client and the
+ * runs `command` to flip a bit of a number literal (it works out the new
+ * text), and the number hover puts a link to it on each bit. The token, which only the client and the
  * server know, goes with every link, so a link written anywhere else (in a
  * doc comment, say) is refused by the command.
  */
@@ -293,10 +293,10 @@ export function bitEditOption(params: InitializeParams): BitEditOption | undefin
   return { command: o.command, token: o.token };
 }
 
-/** The `command:` link for a bit edit: its one argument has the document, the range, the old and the new text, and the token. */
+/** The `command:` link for a bit flip: its one argument has the document, the literal's range and text, the bit, the width and the token. */
 export function bitLink(o: BitEditOption, uri: string, rangeOf: (start: number, end: number) => Range): BitLink {
   return (e) => {
-    const arg = { uri, range: rangeOf(e.start, e.end), old: e.old, text: e.text, token: o.token };
+    const arg = { uri, range: rangeOf(e.start, e.end), old: e.old, bit: e.bit, width: e.width, token: o.token };
     // parentheses and quotes would end the Markdown link early
     const q = encodeURIComponent(JSON.stringify([arg])).replace(/[()'!*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
     return `command:${o.command}?${q}`;

@@ -149,7 +149,7 @@ test('number hover: bit links only for a client that asks, with its token; comma
     const m = /\[1\]\(command:pss\.number\.flipBit\?([^ )]+) "Bit 0: make it 0"\)/.exec(md);
     assert.ok(m, md);
     assert.deepEqual(JSON.parse(decodeURIComponent(m[1]!)), [
-      { uri, range: { start: { line: 1, character: 14 }, end: { line: 1, character: 18 } }, old: '0x0F', text: '0x0E', token },
+      { uri, range: { start: { line: 1, character: 14 }, end: { line: 1, character: 18 } }, old: '0x0F', bit: 0, width: 8, token },
     ]);
     // the doc comment's links no longer name a command
     const doc = await hover(c, uri, 11);

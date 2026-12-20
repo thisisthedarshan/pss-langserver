@@ -91,60 +91,15 @@ export function literalAt(leaf: Node): Literal | undefined {
   return { value, width, sized, signed, start, end: n.endIndex, text: n.text, minus };
 }
 
-/**
- * A number literal written again with another (non-negative) value, in its
- * own style: the same base and prefix (`0x`, `0b`, octal `0`, `8'sh`), the
- * same hex case, at least as many digits, and underscores every as many
- * digits as its last group. Undefined for text that is not a literal.
- */
-export function rewriteLiteral(text: string, value: bigint): string | undefined {
-  if (value < 0n) return undefined;
-  let m = /^([0-9_]*\s*'[sS]?)([bBoOdDhH])(\s*)([0-9a-fA-F_]+)$/.exec(text);
-  let prefix: string;
-  let digits: string;
-  let radix: number;
-  if (m) {
-    prefix = m[1]! + m[2]! + m[3]!;
-    digits = m[4]!;
-    radix = { b: 2, o: 8, d: 10, h: 16 }[m[2]!.toLowerCase() as 'b' | 'o' | 'd' | 'h'];
-  } else if ((m = /^(0[xX])([0-9a-fA-F_]+)$/.exec(text)) || (m = /^(0[bB])([01_]+)$/.exec(text)) || (m = /^(0)([0-7_]+)$/.exec(text))) {
-    prefix = m[1]!;
-    digits = m[2]!;
-    radix = /[xX]/.test(prefix) ? 16 : /[bB]/.test(prefix) ? 2 : 8;
-  } else if (/^[0-9][0-9_]*$/.test(text)) {
-    prefix = '';
-    digits = text;
-    radix = 10;
-  } else {
-    return undefined;
-  }
-  const plain = digits.replace(/_/g, '');
-  let d = value.toString(radix);
-  if (radix === 16 && !/[a-f]/.test(plain)) d = d.toUpperCase();
-  if (radix !== 10) d = d.padStart(plain.length, '0');
-  const us = digits.lastIndexOf('_');
-  if (us >= 0 && us < digits.length - 1) d = group(d, digits.length - us - 1);
-  return prefix + d;
-}
-
-/** The literal with one bit of what the hover shows flipped, or undefined where a bit cannot be edited. */
-function flipped(lit: Literal, bits: bigint, size: number, width: number, bit: number): { start: number; end: number; old: string; text: string } | undefined {
-  const numStart = lit.end - lit.text.length;
-  if (lit.sized) {
-    // only the literal's own bits; a sized literal with a minus before it is left alone
-    if (lit.minus || bit >= size) return undefined;
-    const text = rewriteLiteral(lit.text, (bits & ((1n << BigInt(size)) - 1n)) ^ (1n << BigInt(bit)));
-    return text === undefined ? undefined : { start: numStart, end: lit.end, old: lit.text, text };
-  }
+/** What flipping a bit edits: the number, or with a minus the minus and the number; undefined where the bit cannot change. */
+function editable(lit: Literal, size: number, bit: number): { start: number; end: number; old: string } | undefined {
   if (!lit.minus) {
-    const text = rewriteLiteral(lit.text, lit.value ^ (1n << BigInt(bit)));
-    return text === undefined ? undefined : { start: numStart, end: lit.end, old: lit.text, text };
+    // a sized literal: only its own bits
+    if (lit.sized && bit >= size) return undefined;
+    return { start: lit.end - lit.text.length, end: lit.end, old: lit.text };
   }
-  // `-5` shows two's complement: read the new bits back as a signed number
-  const next = bits ^ (1n << BigInt(bit));
-  const v = next >> BigInt(width - 1) ? next - (1n << BigInt(width)) : next;
-  const text = rewriteLiteral(lit.text, v < 0n ? -v : v);
-  return text === undefined ? undefined : { start: lit.start, end: lit.end, old: lit.minus + lit.text, text: (v < 0n ? lit.minus : '') + text };
+  // a sized literal with a minus before it is left alone
+  return lit.sized ? undefined : { start: lit.start, end: lit.end, old: lit.minus + lit.text };
 }
 
 /** The widest representation whose bits get links: past it the hover would carry too many. */
@@ -207,13 +162,13 @@ export function numberHover(leaf: Node, link?: BitLink): Hover | undefined {
     for (let i = from; i < to; i++) {
       if (i > from && (to - i) % 4 === 0) out += ' ';
       const bit = width - 1 - i;
-      const edit = flipped(lit, bits, size, width, bit);
+      const edit = editable(lit, size, bit);
       if (!edit) {
         out += bin[i];
         continue;
       }
       links++;
-      out += `[${bin[i]}](${linked({ ...edit, bit })} "Bit ${bit}: make it ${bin[i] === '1' ? 0 : 1}")`;
+      out += `[${bin[i]}](${linked({ ...edit, bit, width })} "Bit ${bit}: make it ${bin[i] === '1' ? 0 : 1}")`;
     }
     return out;
   };
