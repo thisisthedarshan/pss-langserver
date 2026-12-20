@@ -39,7 +39,7 @@ import { checkSemantics } from '../index/semanticChecks';
 import { checkTypes } from '../index/typeChecks';
 import { Typer } from '../index/typer';
 import { Engine } from '../intellisense/engine';
-import { loadPssParser, type PssParser, type Tree } from '../walker/parser';
+import { diffEdit, editTree, loadPssParser, type PssParser, type Tree } from '../walker/parser';
 import { summarizeWithRecovery } from '../walker/recovery';
 import { lineCol, type FileSummary } from '../walker/summary';
 
@@ -103,6 +103,8 @@ export class Workspace {
   private readonly roots: string[] = [];
   private readonly diskText = new Map<string, string>();
   private readyPromise: Promise<void> | undefined;
+  /** How many reparses reused an old tree (for tests). */
+  reparses = 0;
   /** Semantic tokens in the standard LSP types only; set before start. */
   standardTokenTypes = false;
 
@@ -225,7 +227,16 @@ export class Workspace {
     clearTimeout(doc.timer);
     doc.timer = undefined;
     if (doc.indexed === doc.text && doc.tree) return;
-    const tree = this.parser.parse(doc.text);
+    // Incremental: the old tree, told what changed since it was parsed, lets
+    // Tree-sitter reuse every subtree outside the change (design 7).
+    let old: Tree | undefined;
+    const edit = doc.tree && doc.indexed !== undefined ? diffEdit(doc.indexed, doc.text) : undefined;
+    if (doc.tree && edit) {
+      old = doc.tree;
+      editTree(old, edit);
+    }
+    const tree = this.parser.parse(doc.text, old);
+    this.reparses += old ? 1 : 0;
     const summary = summarizeWithRecovery(this.parser, tree, doc.text);
     const before = this.index.generation;
     const id = this.index.setFile(doc.path, summary);

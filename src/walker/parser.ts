@@ -43,6 +43,47 @@ export function editTree(tree: Tree, change: TextEdit): void {
   tree.edit(new Edit(change));
 }
 
+/** The row and UTF-16 column of an offset. */
+export function pointAt(text: string, offset: number): Point {
+  let row = 0;
+  let last = -1;
+  for (let i = text.indexOf('\n'); i >= 0 && i < offset; i = text.indexOf('\n', i + 1)) {
+    row++;
+    last = i;
+  }
+  return { row, column: offset - last - 1 };
+}
+
+/**
+ * The one edit that turns `before` into `after`: what lies between their
+ * common prefix and common suffix. Several changes from the client become one
+ * edit spanning them all, which Tree-sitter reparses as well. Undefined when
+ * the texts are equal. Never splits a surrogate pair.
+ */
+export function diffEdit(before: string, after: string): TextEdit | undefined {
+  if (before === after) return undefined;
+  const max = Math.min(before.length, after.length);
+  let pre = 0;
+  while (pre < max && before.charCodeAt(pre) === after.charCodeAt(pre)) pre++;
+  if (pre > 0 && isHigh(before.charCodeAt(pre - 1))) pre--;
+  let suf = 0;
+  while (suf < max - pre && before.charCodeAt(before.length - 1 - suf) === after.charCodeAt(after.length - 1 - suf)) suf++;
+  if (suf > 0 && isLow(before.charCodeAt(before.length - suf))) suf--;
+  const oldEnd = before.length - suf;
+  const newEnd = after.length - suf;
+  return {
+    startIndex: pre,
+    oldEndIndex: oldEnd,
+    newEndIndex: newEnd,
+    startPosition: pointAt(before, pre),
+    oldEndPosition: pointAt(before, oldEnd),
+    newEndPosition: pointAt(after, newEnd),
+  };
+}
+
+const isHigh = (c: number) => c >= 0xd800 && c <= 0xdbff;
+const isLow = (c: number) => c >= 0xdc00 && c <= 0xdfff;
+
 const WASM_NAME = 'tree-sitter-pss.wasm';
 
 /**

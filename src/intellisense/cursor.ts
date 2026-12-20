@@ -29,7 +29,7 @@
 import type { FileId } from '../index/projectIndex';
 import type { ProjectIndex } from '../index/projectIndex';
 import type { Typer } from '../index/typer';
-import { editTree, type Node, type Point, type PssParser, type Tree } from '../walker/parser';
+import { editTree, pointAt, type Node, type PssParser, type Tree } from '../walker/parser';
 import { summarize } from '../walker/pssWalker';
 import { errorWeight, summarizeWithRecovery } from '../walker/recovery';
 import type { FileSummary } from '../walker/summary';
@@ -129,16 +129,6 @@ function closers(text: string, at: number): string {
   return open.join('');
 }
 
-function point(text: string, offset: number): Point {
-  let row = 0;
-  let last = -1;
-  for (let i = text.indexOf('\n'); i >= 0 && i < offset; i = text.indexOf('\n', i + 1)) {
-    row++;
-    last = i;
-  }
-  return { row, column: offset - last - 1 };
-}
-
 /** The placeholder's identifier in a tree, and whether it parsed without an error around it. */
 function placeholderIn(tree: Tree, start: number): { node: Node | undefined; clean: boolean } {
   const node = tree.rootNode.descendantForIndex(start, start + PLACEHOLDER.length);
@@ -165,9 +155,9 @@ export function withCursor<T>(host: CursorHost, file: FileId, text: string, offs
         startIndex: start,
         oldEndIndex: end,
         newEndIndex: start + with_.length,
-        startPosition: point(text, start),
-        oldEndPosition: point(text, end),
-        newEndPosition: point(patched, start + with_.length),
+        startPosition: pointAt(text, start),
+        oldEndPosition: pointAt(text, end),
+        newEndPosition: pointAt(patched, start + with_.length),
       });
     }
     const tree = host.parser.parse(patched, old);

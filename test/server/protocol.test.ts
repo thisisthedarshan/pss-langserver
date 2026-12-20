@@ -219,3 +219,23 @@ test('semantic tokens: PSS types by default, standard types for clients that lis
     conn.dispose();
   }
 });
+
+test('edits reparse incrementally: the old tree is reused, and the result matches a fresh open', async () => {
+  const c = await startClient({});
+  try {
+    const text = 'struct s {\n  int a;\n}\n';
+    const uri = await c.open('t.pss', text);
+    await c.waitDiagnostics(uri);
+    const before = c.server.workspace.reparses;
+    c.change('t.pss', 'struct s {\n  int a;\n  int b;\n}\n', 2);
+    c.change('t.pss', 'struct s {\n  int a;\n  int b = a;\n}\n', 3);
+    const d = await c.waitDiagnostics(uri, () => c.server.workspace.reparses >= before + 2);
+    assert.deepEqual(d, []);
+    const ws = c.server.workspace;
+    const file = ws.fileOf(uri)!;
+    const tree = ws.typer.treeOf(file)!;
+    assert.equal(tree.rootNode.toString(), ws.parser.parse('struct s {\n  int a;\n  int b = a;\n}\n').rootNode.toString());
+  } finally {
+    await c.close();
+  }
+});
