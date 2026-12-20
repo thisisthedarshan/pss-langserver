@@ -85,6 +85,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The ANTLR grammar (`src/grammar/antlr/`), its generated parser (`src/grammar/pss*.ts`, `src/grammar/doxygen*.ts`) and the parser built on it (`src/parser/`). They are replaced by the Tree-sitter grammar and the walkers, and kept as a reference until the language server has moved over.
 
+### Changed
+
+- The build compiles only what the server reaches from `src/pss-langserver.ts`: the deprecated ANTLR grammar and parser (`src/grammar/antlr/`, `src/grammar/*.ts`, `src/parser/`) stay in the tree for reference but are no longer generated or built, and `antlr4` and `lodash.debounce` are no longer dependencies. `make grammar` and `npm run rebuild` build the Tree-sitter grammar instead of running ANTLR, and `make clean` no longer deletes the ANTLR files.
+- `npm run build` copies the compiled grammar (`tree-sitter-pss.wasm`) into `dist/`, so `dist/` is the complete server; it fails with the command to run when the grammar has not been built (`npm run grammar:wasm`).
+
 ### Fixed
 
 - Completion of members where a type is expected (`n = comp.cfg.`) no longer hides a struct or collection member that leads to a value of that type (`sub` when `sub.deep` is an int, a list whose `size()` fits); such members follow the direct fits.

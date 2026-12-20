@@ -32,26 +32,22 @@
   ],
   "devDependencies": {
     "@types/fs-extra": "^11.0.4",
-    "@types/lodash.debounce": "^4.0.9",
     "tree-sitter-cli": "^0.27.3",
     "typescript": "^5.7.3"
   },
   "dependencies": {
-    "antlr4": "^4.13.2",
     "fs-extra": "^11.3.0",
-    "lodash.debounce": "^4.0.8",
     "vscode-languageserver": "^9.0.1",
     "vscode-languageserver-textdocument": "^1.0.12",
     "web-tree-sitter": "0.27.3"
   },
   "scripts": {
-    "build": "node genbuild.js && tsc",
-    "rebuild": "make grammar && npm run build",
+    "build": "node genbuild.js && tsc && node scripts/copy-grammar.js",
+    "rebuild": "npm run clean && npm run grammar:wasm && npm run build",
     "clean": "rm -fr ./dist/*",
     "dev": "tsc --watch",
     "prepublishOnly": "make source",
     "start": "node dist/pss-langserver.js",
-    "test-parser": "node dist/parser/test.js",
     "grammar:generate": "cd src/grammar/treesitter && tree-sitter generate",
     "grammar:test": "cd src/grammar/treesitter && tree-sitter generate && tree-sitter test",
     "grammar:check": "node src/grammar/treesitter/scripts/check-examples.mjs",

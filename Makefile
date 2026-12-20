@@ -23,59 +23,24 @@
 # Now sit back, type `make`, and watch the magic happen! ✨
 
 
-antlr=java -jar antlr.jar
+# The deprecated ANTLR grammar (src/grammar/antlr/) and its generated parser are
+# kept in the tree for reference but no longer generated or built.
 
-cwd=$(shell pwd)
+all: source
 
-GRAMMAR_SRCS=./src/grammar/
-
-license=/*\n \
- * Copyright (C) 2025 Darshan(@thisisthedarshan)\n \
- *\n \
- * This program is free software: you can redistribute it and/or modify\n \
- * it under the terms of the GNU General Public License as published by\n \
- * the Free Software Foundation, either version 3 of the License, or\n \
- * (at your option) any later version.\n \
- *\n \
- * This program is distributed in the hope that it will be useful,\n \
- * but WITHOUT ANY WARRANTY; without even the implied warranty of\n \
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n \
- * GNU General Public License for more details.\n \
- *\n \
- * You should have received a copy of the GNU General Public License\n \
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.\n \
- */
-
-all: clean grammar source
-
-# Just cleans the grammar files
+# Cleans the build output
 clean:
-	rm -f ./src/grammar/pss*.*			
-	rm -f ./src/grammar/*.ts					
-	rm -f ./src/grammar/antlr/*.tokens 
-	rm -f ./src/grammar/antlr/*.interp
-	rm -f ./src/grammar/antlr/*.ts
+	rm -fr ./dist/*
 
-# Cleans the grammar as well as the generated dist
 distclean: clean
-	rm -fr ./dist
 	mkdir -p ./dist
-	make clean
 
-# Builds the grammar
+# Builds the Tree-sitter grammar (src/grammar/treesitter/tree-sitter-pss.wasm)
 grammar:
-	$(antlr) ./src/grammar/antlr/pssLex.g4 -Dlanguage=TypeScript -listener -visitor
-	$(antlr) ./src/grammar/antlr/doxygenLexer.g4 -Dlanguage=TypeScript -listener -visitor
-	$(antlr) ./src/grammar/antlr/pss.g4 -Dlanguage=TypeScript -listener -visitor
-	$(antlr) ./src/grammar/antlr/doxygenParser.g4 -Dlanguage=TypeScript -listener -visitor
-	mv ./src/grammar/antlr/*.ts $(GRAMMAR_SRCS)
-	$(MAKE) inject-license
+	npm run grammar:wasm
 
 # Builds source into dist directory
 source:
 	mkdir -p dist
 	npm run rebuild
 	node make-exec.js
-
-inject-license:
-	node put-license.js
