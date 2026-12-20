@@ -100,6 +100,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Syntax errors say where they are and what may be written there ("Unexpected 'X' in an action. Expected a field (rand, input, ...), a constraint, ..."), suggest a near keyword for a misspelling ("'inout' is not a keyword here; did you mean 'input'?"), call a keyword-led statement that does not parse incomplete or malformed, and explain a '{' block in a type body. An error is underlined on its first line only: the parser may have skipped many lines of valid code after it.
 - Completion: `pool`, `input`/`output` and `lock`/`share` offer only the kinds of type they take, through typedefs, and only packages that have such a type; where a bool is expected, `true` and `false` come first, then bool values, and function calls are left out; a call that is a whole statement is inserted with its `;`; at the start of a procedural statement, values and calls rank above type names. Package members are filtered to the declarations nearest the file, as lookups are.
 - `@param` in the doc comment of a type (component, action, struct, buffer, stream, state, resource, monitor) names one of its fields: hover and completion show that text for the field, and `@range`/`@default`/`@min`/`@max` on it apply to the field (its own comment comes first). It is reported only when the type has no such field and no base type (a base may declare it elsewhere); the message lists the fields.
+- Number hover: shown as the 8-, 16-, 32- or 64-bit representation that holds the value (then 80, 96, ... in steps of 16), under a heading; a sized literal notes its own width and keeps only its bits.
+- Keyword hover is laid out like a declaration's: the syntax as PSS, what kind of keyword it is, what it does, an example for statements and common declarations, and the LRM clause.
 
 ### Fixed
 
@@ -107,6 +109,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A client that cannot show the startup message no longer brings the server down: the rejected `window/showMessageRequest` was unhandled.
 - Watched-file changes reach the index: the entry file registered a second handler for them that replaced the server's.
 - A call (`copy(...)`) resolves to a function when the name also names an action.
+- Completion no longer offers solve functions (such as `format`, `file_read`) inside target execs (body, run_start, run_end), nor target functions inside solve execs, the same rule the function-platform check applies (LRM 20.2.1.3).
 
 ## [0.4.2] - 2025-05-14
 

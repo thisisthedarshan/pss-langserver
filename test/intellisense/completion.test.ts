@@ -417,3 +417,18 @@ test('completion items name their declaration, and resolve to its hover text', a
   assert.match(doc, /output mem_b out/);
   assert.match(doc, /in action fill_a/);
 });
+
+test('calls fit the exec: no solve functions in target execs, no target functions in solve execs', async () => {
+  const src = (kind: string) => `
+solve function string sfmt(string f);
+target function string tread(int a);
+function string any_s(int a);
+component c { action a { exec ${kind} { string s; s = ‸; } } }
+`;
+  const body = await labels(src('body'));
+  assert.ok(body.includes('tread') && body.includes('any_s') && !body.includes('sfmt'), body.join(' '));
+  const post = await labels(src('post_solve'));
+  assert.ok(post.includes('sfmt') && post.includes('any_s') && !post.includes('tread'), post.join(' '));
+  const core = await labels(src('body').replace('s = ‸;', 'message(HIGH, ‸);'), { core: true });
+  assert.ok(!core.includes('format') && !core.includes('file_read'), core.join(' '));
+});

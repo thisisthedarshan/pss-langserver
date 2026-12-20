@@ -114,30 +114,37 @@ test('hover: nothing on punctuation and unresolved names', async () => {
   assert.equal(await hover(at('nothing_he‸re = 1;')), undefined);
 });
 
-test('hover: a keyword says what the construct does and where the LRM defines it', async () => {
-  assert.match((await hover('component c { act‸ion a { } }'))!, /^`action` \(keyword\)\n\nDeclares an action[\s\S]*\*LRM 9\.2\*$/);
-  assert.match((await hover(at('d = tr‸ue;')))!, /^`true` \(keyword\)/);
+test('hover: a keyword shows its syntax, what it is, what it does, an example and the LRM clause', async () => {
+  const action = (await hover('component c { act‸ion a { } }'))!;
+  assert.match(action, /^```pss\naction name \[ : base \] \{ members \}\n[\s\S]*?```\n\n\*`action` · declaration\*\n\nA behavior that runs in a component/);
+  assert.match(action, /\*\*Example\*\*\n```pss\naction xfer_a \{[\s\S]*```\n\n\*LRM 9\.2\*$/);
+  const rep = (await hover('component c { action a { activity { rep‸eat (2) { } } } }'))!;
+  assert.match(rep, /repeat \( i : count \) statement[\s\S]*activity and procedural statement[\s\S]*\*\*Example\*\*[\s\S]*while \(busy\);/);
+  assert.match((await hover(at('d = tr‸ue;')))!, /^```pss\ntrue\n```/);
   assert.match((await hover('component c { action a { activity { par‸allel { } } } }'))!, /at the same time[\s\S]*LRM 11\.3\.4/);
   assert.equal(await hover('component c { action a { } } // act‸ion'), undefined);
 });
 
-test('hover: a number in decimal, hex and binary at its width', async () => {
+test('hover: a number in decimal, hex and binary, in the smallest of 8, 16, 32, 64 bits (then steps of 16)', async () => {
   const num = (lit: string) => hover(at(`int v = ${lit.replace('|', CURSOR)};`));
   assert.equal(
     await num('1|6'),
-    '**32-bit (default width)**\n\n| | |\n|---|---|\n| Decimal | `16` |\n| Hex | `0x0000_0010` |\n| Binary | `0000_0000_0000_0000_0000_0000_0001_0000` |',
+    '### 8-bit representation\n\n| | |\n|---|---|\n| **Decimal** | `16` |\n| **Hex** | `0x10` |\n| **Binary** | `0001_0000` |',
   );
+  assert.match((await num('30|0'))!, /^### 16-bit representation[\s\S]*`0x012C`/);
+  assert.match((await num('0x1_0000|'))!, /^### 32-bit representation[\s\S]*`0x0001_0000`/);
   // a negative number is the unary minus with its literal, in two's complement
   const neg = (await num('-|5'))!;
-  assert.match(neg, /Decimal \| `-5`[\s\S]*Hex \| `0xFFFF_FFFB`[\s\S]*Binary \| `1111_1111_1111_1111_1111_1111_1111_1011`[\s\S]*two's complement/);
-  // a sized literal keeps its width; 's' adds the signed reading; too wide a value is warned about
-  assert.match((await num("8'hF|F"))!, /^\*\*8-bit\*\*[\s\S]*`255` \|\n\| Hex \| `0xFF` \|\n\| Binary \| `1111_1111` \|$/);
-  assert.match((await num("8'sh8|0"))!, /8-bit, signed[\s\S]*`128` \(as signed: `-128`\)/);
-  assert.match((await num("4'hF|F"))!, /`0xF`[\s\S]*does not fit in 4 bits/);
-  // past 32 bits: 64, with the binary in rows of 16 bits
+  assert.match(neg, /^### 8-bit representation\n\*negative: two's complement\*[\s\S]*Decimal\*\* \| `-5`[\s\S]*`0xFB`[\s\S]*`1111_1011`/);
+  // sized literals: their size is noted; 's' adds the signed value; too wide a value keeps its low bits
+  assert.match((await num("12'h12|3"))!, /^### 16-bit representation\n\*12-bit literal\*[\s\S]*`0x0123`/);
+  assert.match((await num("8'sh8|0"))!, /8-bit signed literal · signed value -128/);
+  assert.match((await num("4'hF|F"))!, /Decimal\*\* \| `15`[\s\S]*`0x0F`[\s\S]*255 does not fit in 4 bits/);
+  // past 32 bits: 64, then 80, 96, ...; binary in rows of 16
   const wide = (await num('0xDEAD_BEEF_CA|FE'))!;
-  assert.match(wide, /64-bit \(default width\)[\s\S]*`0x0000_DEAD_BEEF_CAFE`/);
+  assert.match(wide, /^### 64-bit representation[\s\S]*`0x0000_DEAD_BEEF_CAFE`/);
   assert.match(wide, /```\n\[63:48\]  0000_0000_0000_0000\n\[47:32\]  1101_1110_1010_1101\n\[31:16\]  1011_1110_1110_1111\n\[15: 0\]  1100_1010_1111_1110\n```/);
-  assert.match((await num('-21474836|49'))!, /64-bit[\s\S]*`0xFFFF_FFFF_7FFF_FFFF`/);
-  assert.match((await num('0|17'))!, /Decimal \| `15`/); // a leading 0 is octal
+  assert.match((await num('0x1_0000_0000_0000_000|0'))!, /^### 80-bit representation[\s\S]*\[79:64\]  0000_0000_0000_0001/);
+  assert.match((await num('-21474836|49'))!, /^### 64-bit representation[\s\S]*`0xFFFF_FFFF_7FFF_FFFF`/);
+  assert.match((await num('0|17'))!, /Decimal\*\* \| `15`/); // a leading 0 is octal
 });

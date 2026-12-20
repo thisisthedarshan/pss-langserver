@@ -34,6 +34,7 @@ import { hintNumber, hintsOf } from '../walker/docTable';
 import { isBuiltin, isDecl, isPackage, symKey, type DeclSym, type FileId, type Sym } from '../index/projectIndex';
 import type { From } from '../index/resolver';
 import { TYPE_KINDS } from '../index/resolver';
+import { SOLVE_EXECS, TARGET_EXECS } from '../index/semanticChecks';
 import { builtinMethod, builtinMethods, conversion, deref, sameType, typeName, type Ty } from '../index/types';
 import { indexType, type CallParam } from '../index/typer';
 import type { Node } from '../walker/parser';
@@ -200,6 +201,25 @@ export class Completer {
     const before = this.c.text.slice(Math.max(0, at - 40), at).replace(/\s+$/, '');
     return /[=(,&|!<>+\-*/%?:[]$/.test(before) && !/::$/.test(before);
   }
+
+  /** The platform the enclosing exec block runs on, or undefined outside an exec (in a function body, either may call). */
+  private execPlatform(): 'solve' | 'target' | undefined {
+    if (this.platform !== null) return this.platform;
+    const scopes = this.c.summary.scopes;
+    let found: 'solve' | 'target' | undefined;
+    for (let i = this.from.scope; i >= 0; i = scopes[i]!.parent) {
+      const sc = scopes[i]!;
+      if (sc.kind === 'exec') {
+        const kind = sc.detail ?? '';
+        found = SOLVE_EXECS.has(kind) ? 'solve' : TARGET_EXECS.has(kind) ? 'target' : undefined;
+        break;
+      }
+      if (sc.kind === 'function' || sc.decl >= 0) break;
+    }
+    this.platform = found;
+    return found;
+  }
+  private platform: 'solve' | 'target' | undefined | null = null;
 
   /** Whether a procedural statement (exec, function, activity, constraint) starts at an offset. */
   private proceduralStart(at: number): boolean {
@@ -826,6 +846,9 @@ export class Completer {
     if (!isDecl(s)) return undefined;
     const d = this.r.decl(s);
     if (d.kind === 'function') {
+      // A solve function cannot be called from a target exec, nor a target function from a solve exec (20.2.1.3).
+      const platform = this.execPlatform();
+      if ((platform === 'target' && d.mods & Mod.SOLVE) || (platform === 'solve' && d.mods & Mod.TARGET)) return undefined;
       const target = this.t.functionTarget(s);
       const returns = target?.returns ?? this.t.tyOfSym(s);
       if (returns.k === 'void' && expected && !statement) return undefined;

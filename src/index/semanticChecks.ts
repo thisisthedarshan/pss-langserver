@@ -49,8 +49,9 @@ export type SemanticProblemCode =
   | 'exec-kind' | 'exec-template' | 'function-platform';
 
 /** Exec kinds run on the solve platform and on the target (20.5, 20.2.1.3). */
-const SOLVE_EXECS = new Set(['init_down', 'init_up', 'pre_solve', 'post_solve', 'pre_body']);
-const TARGET_EXECS = new Set(['body', 'run_start', 'run_end', 'header', 'declaration']);
+/** Exec kinds run on the solve platform, and on the target platform (20.1.2, 20.2.1). */
+export const SOLVE_EXECS: ReadonlySet<string> = new Set(['init_down', 'init_up', 'pre_solve', 'post_solve', 'pre_body']);
+export const TARGET_EXECS: ReadonlySet<string> = new Set(['body', 'run_start', 'run_end', 'header', 'declaration']);
 
 const FLOW_AND_STRUCT = ['action', 'struct', 'buffer', 'stream', 'state', 'resource'];
 /** Where each exec kind is valid (20.1.2). */
