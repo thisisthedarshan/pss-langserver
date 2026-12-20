@@ -1408,15 +1408,27 @@ class Walker {
     this.expr(n.childForFieldName('arguments'));
   }
 
+  /**
+   * `bind pool {c1.c2.A_a.f, ...}` (16.4): one chain, so that the action type
+   * is a member of the last component instance's type and the field a member
+   * of the action type. A qualified action type (`pkg::A_a.f`) is its own
+   * chain, after the component path.
+   */
   h_object_bind_stmt(n: Node): void {
     this.hierarchical(n.childForFieldName('pool'), Role.BIND);
     for (const t of n.childrenForFieldName('target')) {
-      this.typeOf(t.childForFieldName('action'));
-      const comps = t.childrenForFieldName('component');
+      const comps: ChainPart[] = t.childrenForFieldName('component').map((c) => ({ name: c.childForFieldName('name') ?? c, ns: false, after: c.namedChildren.filter((x) => x.type === 'domain_open_range_list') }));
+      const action = t.childForFieldName('action');
       const field = t.childForFieldName('field');
-      const parts: ChainPart[] = comps.map((c) => ({ name: c.childForFieldName('name') ?? c, ns: false, after: c.namedChildren.filter((x) => x.type === 'domain_open_range_list') }));
-      if (field) parts.push({ name: field, ns: false, after: [] });
-      if (parts.length) this.chain(parts, Role.BIND, 0);
+      const elem = action?.childForFieldName('name');
+      const typeParts: ChainPart[] = action ? [...this.scopeParts(action), { name: elem?.childForFieldName('name') ?? elem ?? action, ns: false, after: [elem?.childForFieldName('arguments') ?? null] }] : [];
+      const tail: ChainPart[] = [...typeParts, ...(field ? [{ name: field, ns: false, after: [] }] : [])];
+      if (typeParts.length > 1 || action?.childForFieldName('global')) {
+        if (comps.length) this.chain(comps, Role.BIND, 0);
+        this.chain(tail, Role.BIND, action?.childForFieldName('global') ? RefFlag.GLOBAL : 0);
+      } else if (comps.length || tail.length) {
+        this.chain([...comps, ...tail], Role.BIND, 0);
+      }
       for (const r of t.namedChildren) if (r.type === 'domain_open_range_list') this.ranges(r);
     }
   }

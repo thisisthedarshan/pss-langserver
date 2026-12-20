@@ -33,3 +33,12 @@ component top_c {
 
   action action_h_a { }
 }
+
+// Object binding (16.4): fields of action types, through component instances.
+
+component bind_c {
+  top_c sub;
+  pool data_buf local_bufs;
+  bind local_bufs { top_c::move_a.src, sub.move_a.dst, sub.move_a.more[0..1] };
+  bind sub.spare *;
+}

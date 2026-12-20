@@ -1,4 +1,4 @@
-scope file [1:1-36:1]
+scope file [1:1-45:1]
   struct base_s @3:8 (struct) iface#0 [3:1-3:18]
   scope struct(struct) of struct base_s [3:1-3:18]
   struct pkt_s @5:8 (struct) super base_s iface#1 [5:1-14:2]
@@ -45,3 +45,14 @@ scope file [1:1-36:1]
       ref action_h_a TYPE @31:5
     action action_h_a @34:10 iface#28 [34:3-34:24]
     scope action of action action_h_a [34:3-34:24]
+  component bind_c @39:11 iface#29 [39:1-44:2]
+  scope component of component bind_c [39:1-44:2]
+    componentField sub @40:9 : top_c iface#30 [40:3-40:13]
+    ref top_c TYPE @40:3
+    pool local_bufs @41:17 : data_buf iface#31 [41:3-41:28]
+    ref data_buf TYPE @41:8
+    ref local_bufs BIND @42:8
+    ref top_c::move_a.src BIND @42:21,42:28,42:35
+    ref sub.move_a.dst BIND @42:40,42:44,42:51
+    ref sub.move_a.more BIND @42:56,42:60,42:67
+    ref sub.spare BIND @43:8,43:12
