@@ -36,33 +36,92 @@ This guide is aimed to help you setup the PSS Language server for your favourite
   ```json
   {
     "PSS.tabspaces": 4,
-    "PSS.fileAuthor": "",
     "PSS.formatPatterns": ["=", "//"],
+    "PSS.alignScope": "chunk",
+    "PSS.wrapAt": 0,
     "PSS.autoFormatHeader": false,
-    "PSS.wrapAt": 0
+    "PSS.fileAuthor": "",
+    "PSS.primaryFileList": ""
   }
   ```
 
+  The same settings are on the settings page under **Extensions → PSS**, each with an example of what it does.
+
 ### [Vim](https://www.vim.org/) or GViM
 
-- **Plugin:** `git clone https://github.com/prabirshrestha/vim-lsp ~/.vim/pack/my_plugins/start/vim-lsp`
-- **Config:** Add to `vimrc`:
+Tested with Vim 9.1 and [vim-lsp](https://github.com/prabirshrestha/vim-lsp): diagnostics, hover, completion, signature help, go to definition, references, semantic highlighting and formatting all work (the server has no rename yet).
 
-  ```vim
-  call lsp#register_server({
-    \ 'name': 'PSS',
-    \ 'cmd': {server_info -> ['pss-langserver', '--stdio']},
-    \ 'allowlist': ['pss'],
-    \ })
-  autocmd bufnewfile,bufread *.pss set filetype=pss
-  call lsp#settings('PSS', {
-    \ 'PSS.tabspaces': 4,
-    \ 'PSS.fileAuthor': '',
-    \ 'PSS.formatPatterns': ['=', '//'],
-    \ 'PSS.autoFormatHeader': v:false,
-    \ 'PSS.wrapAt': 0
-    \ })
-  ```
+1. **Install vim-lsp.** With [vim-plug](https://github.com/junegunn/vim-plug), add it between `plug#begin()` and `plug#end()` in your `~/.vimrc`, then run `:PlugInstall`:
+
+   ```vim
+   call plug#begin()
+   Plug 'prabirshrestha/vim-lsp'
+   call plug#end()
+   ```
+
+   Without a plugin manager: `git clone https://github.com/prabirshrestha/vim-lsp ~/.vim/pack/plugins/start/vim-lsp`.
+
+2. **Register the server.** Add this to `~/.vimrc`, after `plug#end()`:
+
+   ```vim
+   autocmd BufNewFile,BufRead *.pss setfiletype pss
+   let g:lsp_semantic_enabled = 1
+
+   " The project root: the nearest folder above the file holding a file list (.f, .psf) or .git.
+   function! PssRoot() abort
+     let l:dir = expand('%:p:h')
+     while 1
+       if !empty(glob(l:dir . '/*.f', 1, 1)) || !empty(glob(l:dir . '/*.psf', 1, 1)) || isdirectory(l:dir . '/.git')
+         return l:dir
+       endif
+       let l:up = fnamemodify(l:dir, ':h')
+       if l:up ==# l:dir | return getcwd() | endif
+       let l:dir = l:up
+     endwhile
+   endfunction
+
+   augroup pss_lsp
+     autocmd!
+     autocmd User lsp_setup call lsp#register_server({
+           \ 'name': 'pss',
+           \ 'cmd': {server_info -> ['pss-langserver', '--stdio']},
+           \ 'root_uri': {server_info -> lsp#utils#path_to_uri(PssRoot())},
+           \ 'allowlist': ['pss'],
+           \ 'workspace_config': {'PSS': {
+           \   'tabspaces': 4,
+           \   'formatPatterns': ['=', '//'],
+           \   'alignScope': 'chunk',
+           \   'wrapAt': 0,
+           \   'primaryFileList': '',
+           \ }},
+           \ })
+     autocmd User lsp_buffer_enabled call s:pss_buffer()
+   augroup END
+
+   function! s:pss_buffer() abort
+     if &filetype !=# 'pss' | return | endif
+     setlocal omnifunc=lsp#complete signcolumn=yes
+     nmap <buffer> gd <plug>(lsp-definition)
+     nmap <buffer> gr <plug>(lsp-references)
+     nmap <buffer> K <plug>(lsp-hover)
+     nmap <buffer> [g <plug>(lsp-previous-diagnostic)
+     nmap <buffer> ]g <plug>(lsp-next-diagnostic)
+     command! -buffer PssFormat LspDocumentFormatSync
+   endfunction
+   ```
+
+   To run a build of this repository instead of the npm package, use `'cmd': {server_info -> ['node', '/path/to/pss-langserver/dist/pss-langserver.js', '--stdio']}`.
+
+3. **Check it.** Open a `.pss` file and run `:LspStatus`: `pss` should be `running`. Then `K` shows a hover, `gd` jumps to a declaration, `<C-x><C-o>` completes, and `:PssFormat` formats the file.
+
+**Notes**
+
+- The settings go under `workspace_config` as one `PSS` dictionary, with the setting names of the VS Code extension without `PSS.`: `tabspaces`, `formatPatterns`, `alignScope` (`chunk` or `global`), `wrapAt` (`0`: never wrap), `autoFormatHeader`, `fileAuthor`, and `primaryFileList`. The server reads them when it starts; restart it (`:LspStopServer`, then reopen the file) after changing them.
+- The root decides which files are indexed. With several file lists in the root, each is a project of its own; set `primaryFileList` (relative to the root, or absolute) to make one of them the project. `:echo lsp#send_request('pss', {'method': 'pss/fileLists', 'params': {}, 'on_notification': {d -> execute('echomsg string(d.response.result)', '')}})` shows the lists the server found.
+- Environment variables in file lists (`$LAB_DIR/top.f`) come from the environment Vim was started in.
+- Semantic highlighting colours names (types, fields, functions, enum items) through the `LspSemantic*` highlight groups. Vim has no PSS syntax file, so keywords, strings and comments are not coloured unless you add one.
+- To format on save: `autocmd BufWritePre *.pss LspDocumentFormatSync`.
+- Problems: `let g:lsp_log_file = expand('~/vim-lsp.log')` logs every message between Vim and the server.
 
 ### [NeoVim](https://neovim.io/)
 

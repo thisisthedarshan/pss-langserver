@@ -114,6 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Number hover: past 32 bits the binary rows are a table (bit range, then 16 bits) instead of a code block, so the bits can carry links.
 - Package hover: the core library packages (`std_pkg`, `executor_pkg`, `addr_reg_pkg`, `sync_pkg`) say what they are for, list what they hold by group, how to import them and where the LRM describes them; every package shows how many types, functions and constants it has.
 - Document formatting uses the new formatter and lives with the other LSP features (`src/server/formatting.ts`). It answers with one edit covering only the changed span, so the cursor and folds outside it stay put, reads the whole `PSS` settings section (with the new `PSS.alignScope`), and returns no edit when the formatter refuses, logging why. The file header feature moved to `src/format/header.ts` unchanged.
+- The Vim section of the IDE setup guide is rewritten from a tested setup (Vim 9.1, vim-lsp, vim-plug): the server registered in `User lsp_setup`, the settings passed as one `PSS` dictionary in `workspace_config` (the old guide called a `lsp#settings()` function vim-lsp does not have), a project root found from the nearest file list or `.git`, key mappings, formatting, semantic highlighting, the primary file list and how to check and debug it. The VS Code settings example lists the current settings.
 
 ### Removed
 
