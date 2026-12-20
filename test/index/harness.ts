@@ -36,6 +36,8 @@ import { ProjectIndex, isBuiltin, isPackage, symKey, type FileId, type Sym } fro
 import { Resolver } from '../../src/index/resolver';
 import { addCoreLibrary, isCorePath } from '../../src/index/coreLibrary';
 import { lineCol, type FileSummary } from '../../src/walker/summary';
+import { Typer } from '../../src/index/typer';
+import type { Tree } from '../../src/walker/parser';
 
 export interface Project {
   index: ProjectIndex;
@@ -186,4 +188,18 @@ export function checkProblems(p: Project, run: (file: FileId) => { start: number
     });
   }
   return bad;
+}
+
+/** A project with an expression typer over the parsed trees of its files. */
+export async function typed(files: Record<string, string>, opts: { core?: boolean } = {}): Promise<{ p: Project; typer: Typer; trees: Map<string, Tree> }> {
+  const p = await project(files, opts);
+  const parser = await getParser();
+  const typer = new Typer(p.resolver);
+  const trees = new Map<string, Tree>();
+  for (const [path, text] of p.texts) {
+    const tree = parser.parse(text);
+    trees.set(path, tree);
+    typer.setTree(p.ids.get(path)!, tree);
+  }
+  return { p, typer, trees };
 }

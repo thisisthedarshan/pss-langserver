@@ -16,7 +16,7 @@
  */
 
 /*
- * The resolver and the name checks over real code: every grammar corpus case,
+ * The resolver, the name checks and the type checks over real code: every grammar corpus case,
  * every LRM example and every lab (the last two only where present locally).
  * Nothing may throw, and the problems that are not about missing names must
  * be exactly the ones the LRM marks as errors in its own examples: anything
@@ -36,9 +36,14 @@ import { ProjectIndex } from '../../src/index/projectIndex';
 import { Resolver } from '../../src/index/resolver';
 import { addCoreLibrary } from '../../src/index/coreLibrary';
 import { checkFile } from '../../src/index/checks';
+import { Typer } from '../../src/index/typer';
+import { checkTypes } from '../../src/index/typeChecks';
 
 /** Problems about names the fragment does not declare. */
-const MISSING = new Set(['unresolved-type', 'unresolved-value', 'import-unresolved', 'extension-unresolved']);
+const MISSING = new Set(['unresolved-type', 'unresolved-value', 'import-unresolved', 'extension-unresolved', 'unresolved-name']);
+
+/** A member a user type lacks may be declared in a file the group does not hold (an extension, a lab's shared fileset). */
+const missingMember = (p: { code: string; message: string }) => p.code === 'unknown-member' && p.message.includes('is not a member of');
 
 /** Resolves every reference and checks every file of each group; returns the other problems as `name:line code`. */
 async function audit(groups: Map<string, Input[]>): Promise<{ problems: string[]; refs: number; ms: number }> {
@@ -49,14 +54,21 @@ async function audit(groups: Map<string, Input[]>): Promise<{ problems: string[]
   for (const inputs of groups.values()) {
     const index = new ProjectIndex();
     addCoreLibrary(index, parser);
-    const ids = inputs.map((i) => ({ input: i, id: index.setFile(i.name, summarize(parser.parse(i.text), i.text)) }));
+    const ids = inputs.map((i) => {
+      const tree = parser.parse(i.text);
+      return { input: i, tree, id: index.setFile(i.name, summarize(tree, i.text)) };
+    });
     const r = new Resolver(index);
+    const typer = new Typer(r);
+    for (const { id, tree } of ids) typer.setTree(id, tree);
     const t0 = performance.now();
     for (const { input, id } of ids) {
       const s = index.file(id)!.summary;
       for (let k = 0; k < s.refs.length; k++) r.resolveRef(id, k);
       refs += s.refs.length;
-      for (const p of checkFile(r, id)) if (!MISSING.has(p.code)) problems.push(`${input.name}:${lineCol(s, p.start).line + 1} ${p.code}`);
+      for (const p of [...checkFile(r, id), ...checkTypes(typer, id)]) {
+        if (!MISSING.has(p.code) && !missingMember(p)) problems.push(`${input.name}:${lineCol(s, p.start).line + 1} ${p.code}`);
+      }
     }
     ms += performance.now() - t0;
   }
@@ -86,10 +98,11 @@ test('LRM examples (local): exactly the errors the LRM marks in its own examples
     'lrm/ex123.pss:6 label-conflict', // marked illegal there: a label named like a handle
     'lrm/ex260.pss:7 alias-conflict', // marked an error there: an alias named like a nested package
     'lrm/ex260.pss:9 alias-duplicate', // marked an error there: two aliases of one name in a scope
+    'lrm/ex350.pss:15 narrowing', // a warning: a bit[64] value passed for a bit[32] parameter
   ]);
 });
 
-test('labs (local): nothing is reported beyond missing names', { skip: labInputs().length === 0 && 'no labs found' }, async () => {
+test('labs (local): nothing is reported beyond missing names and one missing cast', { skip: labInputs().length === 0 && 'no labs found' }, async () => {
   const labsDir = process.env.PSS_LAB ?? path.join(__dirname, '..', '..', '..', '..', 'pss-lab', 'labs');
   const top = path.join(labsDir, '..', 'platform', 'pss', 'pss_top.pss');
   const groups = new Map<string, Input[]>();
@@ -99,6 +112,7 @@ test('labs (local): nothing is reported beyond missing names', { skip: labInputs
     groups.get(lab)!.push(i);
   }
   const { problems, ms } = await audit(groups);
-  assert.deepEqual(problems, []);
+  // A warning: a bool given to a bit[32] variable without the cast 7.12 a asks for.
+  assert.deepEqual(problems, ['labs/05-actions/pss/pss_top/actions/xfer.pss:44 needs-cast']);
   assert.ok(ms < 5000, `${ms.toFixed(0)} ms`);
 });

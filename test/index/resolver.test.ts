@@ -799,3 +799,64 @@ pure component group_c : reg_group_c { reg_c<r1_s, READWRITE /*=core*/, 32> r; }
   const bad = check(p);
   assert.deepEqual(bad, [], '\n' + bad.join('\n'));
 });
+
+test('10.3: a template parameter as the supertype binds to the instance argument', () =>
+  expectResolved({
+    'tsuper.pss': `
+struct first_s { rand int attr /*#attr*/; }
+struct wrap_s <struct T> : T { }
+struct user_s {
+  rand wrap_s<first_s> w;
+  constraint w.attr /*=attr*/ > 0;
+}
+`,
+  }));
+
+test('16.4: object bindings name action types through component instances, and fields of those types', () =>
+  expectResolved({
+    'bind.pss': `
+buffer buf_s { }
+component inner_c {
+  pool buf_s bufs /*#bufs*/;
+  action mover_a /*#mover*/ { input buf_s src /*#src*/; output buf_s dst /*#dst*/; }
+}
+component outer_c {
+  inner_c sub /*#sub*/;
+  pool buf_s mine /*#mine*/;
+  action local_a /*#local*/ { output buf_s out /*#out*/; }
+  bind mine /*=mine*/ { inner_c /*=inner*/::mover_a /*=mover*/.src /*=src*/, sub /*=sub*/.mover_a /*=mover*/.dst /*=dst*/, local_a /*=local*/.out /*=out*/, local_a.nope /*=none*/ };
+  bind sub /*=sub*/.bufs /*=bufs*/ *;
+}
+`.replace('component inner_c {', 'component inner_c /*#inner*/ {'),
+  }));
+
+test('13.4.6: names in the with constraints of randomize are found in the randomized variables (as in Example 161)', () =>
+  expectResolved({
+    'rand.pss': `
+struct pair_s { rand int x /*#x*/; rand int y /*#y*/; }
+component pss_top {
+action top_a {
+  rand int limit /*#limit*/;
+  exec post_solve {
+    pair_s p /*#p*/;
+    randomize p /*=p*/ with { x /*=x*/ < limit /*=limit*/; p /*=p*/.y /*=y*/ > 0; };
+    randomize p with { nothing_here /*=none*/ > 0; };
+  }
+}
+}
+`,
+  }));
+
+test('19.1: names in an inline covergroup are its own coverpoints', () =>
+  expectResolved({
+    'cg.pss': `
+struct s {
+  rand bit[4] a, b;
+  covergroup {
+    cpa /*#cpa*/ : coverpoint a;
+    cpb /*#cpb*/ : coverpoint b;
+    both : cross cpa /*=cpa*/, cpb /*=cpb*/;
+  } cov;
+}
+`,
+  }));

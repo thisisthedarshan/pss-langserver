@@ -178,6 +178,11 @@ export class Resolver {
     return m;
   }
 
+  /** Drops every cached answer: for a change the index does not see, such as a new expected-enum source. */
+  invalidate(): void {
+    this.memoRev = -1;
+  }
+
   /** Drops every cached answer when any file changed (rows and scopes may have moved). */
   private fresh(): void {
     if (this.memoRev === this.index.revision) return;
@@ -516,7 +521,10 @@ export class Resolver {
     if (!d.super) return [];
     const outer: From = { file: type.file, scope: d.scope, offset: d.start };
     const inner: From = d.body >= 0 ? { file: type.file, scope: d.body, offset: d.start } : outer;
-    return this.resolveType(outer, d.super, type, inner).filter(isDecl);
+    // The supertype may be one of the type's own template parameters (`struct c_s<struct T> : T`, 10.3).
+    const head = d.super.k === 'named' && !d.super.global && d.super.path.length === 1 ? d.super.path[0]!.name : undefined;
+    const own = head !== undefined && (d.tparams ?? []).some((p) => this.f(type.file).summary.decls[p]!.name === head);
+    return this.resolveType(own ? inner : outer, d.super, type, inner).filter(isDecl);
   }
 
   /** Follows typedefs to the type they name, keeping template arguments. */
@@ -529,7 +537,7 @@ export class Resolver {
   }
 
   /** Where a declaration is, as a position to resolve its type from. */
-  private fromDecl(s: DeclSym): From {
+  fromDecl(s: DeclSym): From {
     const d = this.decl(s);
     return { file: s.file, scope: d.scope, offset: d.start };
   }
@@ -843,6 +851,11 @@ export class Resolver {
     // b. enclosing types, their component imports, outer types
     while (s >= 0 && TYPE_SCOPES.has(this.kind(from.file, s))) {
       const type = this.typeOfScope(from.file, s);
+      if (!type) {
+        // An anonymous type (an inline `covergroup { ... }`): its own declarations.
+        const own = this.bodyMembers(from.file, s, name);
+        if (own.length) return own;
+      }
       if (type) {
         const found = this.typeMember(type, name, from);
         if (found.length) return found;
@@ -957,8 +970,24 @@ export class Resolver {
     }
     const expectedEnum = role === Role.READ && !(flags & RefFlag.NS) ? this.expectedEnum?.(file, row) : undefined;
     const found = this.lookup(from, name, { qualifier: !!(flags & RefFlag.NS), ...(expectedEnum ? { expectedEnum } : {}) });
+    if (!found.length && flags & RefFlag.CONSTRAINT && !(flags & RefFlag.NS)) {
+      const targets = this.randomized(file, row);
+      if (targets) return targets.flatMap((t) => this.typeOf(t)).flatMap((t) => (isDecl(t) ? this.typeMember(t, name, from) : []));
+    }
     if (found.length || role !== Role.TYPE || flags & RefFlag.NS) return found;
     return this.templateValueArg(file, row);
+  }
+
+  /**
+   * Whether a reference in a traversal's inline constraints or initializer
+   * belongs to a traversal whose action type does not resolve: what such a
+   * name means is then unknown (it may name a field of that action).
+   */
+  inUnresolvedTraversal(file: FileId, row: number): boolean {
+    const refs = this.f(file).summary.refs;
+    if (!(refs.flags[row]! & RefFlag.CONSTRAINT) && refs.role[row] !== Role.INIT_FIELD) return false;
+    const t = this.traversed(file, row);
+    return t !== undefined && t.length === 0;
   }
 
   /**
@@ -966,6 +995,32 @@ export class Resolver {
    * (`do T with { ... }`, `do T {.f = 1}`, `h with { ... }`): the traversed
    * action type, which the name resolves in first.
    */
+  /**
+   * For a name in the `with` constraints of a procedural `randomize` (13.4.6):
+   * the randomized variables. A name not found otherwise is looked up in
+   * their types, as LRM Example 161 does (`randomize f2 with { soft x ...}`).
+   */
+  private randomized(file: FileId, row: number): Sym[] | undefined {
+    const s = this.f(file).summary;
+    const refs = s.refs;
+    const scope = refs.scope[row]!;
+    const targets: Sym[] = [];
+    for (let i = refs.head[row]! - 1; i >= 0; i--) {
+      if (refs.scope[i] !== scope) continue;
+      if (refs.flags[i]! & RefFlag.CONSTRAINT) {
+        if (targets.length) break;
+        continue;
+      }
+      if (refs.role[i] === Role.STEP) continue;
+      if (refs.role[i] === Role.WRITE && s.assignments.some((a) => a.ref === i && a.op === 'randomize')) {
+        targets.push(...this.resolveRef(file, i));
+        continue;
+      }
+      break;
+    }
+    return targets.length ? targets : undefined;
+  }
+
   private traversed(file: FileId, row: number): Sym[] | undefined {
     const refs = this.f(file).summary.refs;
     const scope = refs.scope[row]!;
