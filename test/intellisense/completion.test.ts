@@ -432,3 +432,16 @@ component c { action a { exec ${kind} { string s; s = ‸; } } }
   const core = await labels(src('body').replace('s = ‸;', 'message(HIGH, ‸);'), { core: true });
   assert.ok(!core.includes('format') && !core.includes('file_read'), core.join(' '));
 });
+
+test('a constraint item starts after `constraint`, `->` and an `if (...)` head: random fields first, constraint keywords, any type', async () => {
+  const at = (c: string) => labels(`component pss_top { action a {\n  int plain;\n  rand int in [1..10] myrand;\n  ${c}\n  exec body { }\n} }`);
+  for (const c of ['constraint ‸', 'constraint ‸;', 'constraint m‸', 'constraint if (plain > 1) ‸', 'constraint plain > 1 -> ‸', 'constraint { if (plain > 1) ‸ }', 'constraint { foreach (plain) ‸ }']) {
+    const l = await at(c);
+    assert.equal(l[0], 'myrand', c);
+    if (!c.includes('m‸')) {
+      assert.ok(l.includes('plain') && l.includes('if') && l.includes('unique') && !l.includes('true'), `${c}: ${l.join(' ')}`);
+    }
+  }
+  // `dynamic constraint _` is a name; so is `constraint` after a member access
+  assert.deepEqual(await at('dynamic constraint ‸'), []);
+});

@@ -22,6 +22,12 @@
  * Hints are the model writer's intent, not LRM rules, so these are warnings
  * that say where the hint is written.
  *
+ * Values against declared domains (`rand int in [1..10] n`): a variable can
+ * only hold values in its domain (7.2.1 d, e), so a constraint that compares
+ * it with a constant no value of the domain satisfies can never hold, and an
+ * assignment of such a constant is wrong. These are errors, but warnings
+ * where the constraint may not apply (under `if` or `->`, `soft`, `dynamic`).
+ *
  * Only constants are checked: literals, expressions of literals, and named
  * constants with a known value.
  */
@@ -34,9 +40,12 @@ import { foldConst } from '../walker/expressions';
 import { hintBroken, hintsOf, type DocTable } from '../walker/docTable';
 import type { DocHints } from '../walker/doxygen';
 import type { Node } from '../walker/parser';
-import { Mod, lineCol } from '../walker/summary';
+import { Mod, lineCol, type RangeValue } from '../walker/summary';
 
-export type HintProblemCode = 'hint-range';
+export type HintProblemCode = 'hint-range' | 'domain-value';
+
+/** Comparisons a domain can rule out, and the same with its sides swapped. */
+const SWAPPED: Record<string, string> = { '==': '==', '<': '>', '<=': '>=', '>': '<', '>=': '<=' };
 
 export function checkHintValues(typer: Typer, file: FileId, text: string, docTableOf: (f: FileId) => DocTable | undefined): IndexProblem[] {
   return new HintChecker(typer, file, text, docTableOf).run();
@@ -61,7 +70,18 @@ class HintChecker {
   private visit(n: Node): void {
     switch (n.type) {
       case 'procedural_assignment_stmt':
-        if (n.childForFieldName('operator')?.text === '=') this.into(n.childForFieldName('right'), this.symOf(n.childForFieldName('left')), 'assigned to');
+        if (n.childForFieldName('operator')?.text === '=') {
+          const target = this.symOf(n.childForFieldName('left'));
+          this.into(n.childForFieldName('right'), target, 'assigned to');
+          this.inDomain(n.childForFieldName('right'), target, '==', 1, 'cannot be assigned to');
+        }
+        break;
+      case 'expression_constraint_item':
+      case 'soft_constraint_item':
+        this.constraint(n);
+        break;
+      case 'default_constraint_item':
+        this.inDomain(n.childForFieldName('value'), this.symOf(n.childForFieldName('field')), '==', 1, 'cannot be the default of');
         break;
       case 'binary_expression': {
         const op = n.childForFieldName('operator')?.type;
@@ -80,6 +100,59 @@ class HintChecker {
         break;
     }
     for (const c of n.namedChildren) if (c) this.visit(c);
+  }
+
+  /** `x == 5;`, `x > 5;` (or `5 < x;`) as a constraint: can a value of the domain of `x` satisfy it? */
+  private constraint(item: Node): void {
+    let e = item.childForFieldName('expression');
+    while (e?.type === 'paren_expression') {
+      const inner = e.namedChildren.filter((c) => c && c.type !== 'comment');
+      if (inner.length !== 1) break;
+      e = inner[0]!;
+    }
+    if (e?.type !== 'binary_expression') return;
+    const op = e.childForFieldName('operator')?.type ?? '';
+    if (!(op in SWAPPED)) return;
+    const l = e.childForFieldName('left');
+    const r = e.childForFieldName('right');
+    const severity = this.conditional(item) ? 2 : 1;
+    const ls = this.symOf(l);
+    if (ls) this.inDomain(r, ls, op, severity, '', e);
+    else this.inDomain(l, this.symOf(r), SWAPPED[op]!, severity, '', e);
+  }
+
+  /** Whether a constraint item may not apply: under `if` or `->`, `soft`, or in a `dynamic` constraint. */
+  private conditional(item: Node): boolean {
+    if (item.type === 'soft_constraint_item') return true;
+    for (let p = item.parent; p; p = p.parent) {
+      if (p.type === 'if_constraint_item' || p.type === 'implication_constraint_item') return true;
+      if (p.type === 'constraint_declaration') return p.childForFieldName('modifier') !== null;
+    }
+    return false;
+  }
+
+  /**
+   * `sym op value` where no value of the domain of `sym` makes it true: for
+   * `==`, the value is outside the domain. `how` words an assignment or a
+   * default; a constraint (`whole` set) is said to never hold.
+   */
+  private inDomain(value: Node | null, sym: DeclSym | undefined, op: string, severity: 1 | 2, how: string, whole?: Node): void {
+    if (!value || !sym || value.hasError) return;
+    const t = this.r.declaredType(sym);
+    const domain = t && (t.k === 'int' || t.k === 'bit') ? t.domain : undefined;
+    if (!domain?.length) return;
+    const ranges = bounds(domain);
+    const v = ranges && this.constOf(value);
+    if (!ranges || v === undefined || ranges.some(([lo, hi]) => satisfies(lo, hi, op, v))) return;
+    const d = this.r.decl(sym);
+    const name = `'${d.name}'`;
+    const declared = `${name} is declared in [${domain.map((rv) => (rv.range ? `${rv.low?.text ?? ''}..${rv.high?.text ?? ''}` : rv.low!.text)).join(', ')}]${this.where(sym.file, d.nameStart)}`;
+    const shown = value.text.trim() === String(v) ? String(v) : `${value.text.trim()} (= ${v})`;
+    const at = whole ?? value;
+    const message = whole
+      ? `${whole.text.trim()} can never hold: ${declared}, and no value in it is ${op === '==' ? `equal to ${shown}` : `${op} ${v}`}. ${severity === 1 ? 'Solving will fail' : 'If it applies, solving will fail'} (LRM 7.2.1 d, e).`
+      : `${shown} ${how} ${name}: ${declared} (LRM 7.2.1 e).`;
+    this.out.push({ start: at.startIndex, end: at.endIndex, severity, code: 'domain-value', message });
   }
 
   private call(call: Node): void {
@@ -162,4 +235,33 @@ class HintChecker {
     const s = this.r.resolveRef(this.file, row)[0];
     return s && isDecl(s) ? s : undefined;
   }
+}
+
+/** The domain as bounds (undefined for an open end), or undefined when a bound is not a known integer. */
+function bounds(domain: RangeValue[]): [bigint | undefined, bigint | undefined][] | undefined {
+  const out: [bigint | undefined, bigint | undefined][] = [];
+  for (const rv of domain) {
+    const lo = rv.low?.const;
+    const hi = rv.range ? rv.high?.const : lo;
+    if ((rv.low && typeof lo !== 'bigint') || (rv.range && rv.high && typeof hi !== 'bigint')) return undefined;
+    out.push([lo as bigint | undefined, hi as bigint | undefined]);
+  }
+  return out;
+}
+
+/** Whether some value in `lo..hi` (open where undefined) is `op` v. */
+function satisfies(lo: bigint | undefined, hi: bigint | undefined, op: string, v: bigint): boolean {
+  switch (op) {
+    case '==':
+      return (lo === undefined || lo <= v) && (hi === undefined || v <= hi);
+    case '<':
+      return lo === undefined || lo < v;
+    case '<=':
+      return lo === undefined || lo <= v;
+    case '>':
+      return hi === undefined || hi > v;
+    case '>=':
+      return hi === undefined || hi >= v;
+  }
+  return true;
 }

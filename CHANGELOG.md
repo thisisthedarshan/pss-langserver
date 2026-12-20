@@ -89,6 +89,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hover on a number: its value in decimal, hex and binary at the literal's width (a sized literal's own width; otherwise 32 bits, or 64 when the value needs more). A negative number (the minus with its literal) is shown in two's complement; a `'s` literal also shows its signed reading; a value too wide for its size is warned about; past 32 bits the binary is shown 16 bits a row.
 - Every enum item of the core library has a description (message verbosity levels, file options, allocation modes, register access, endianness, target language).
 - Number hover: each bit can be a link that flips it. A client opts in with the initialization option `numberBitEdits: { command, token }`; each link runs that command with the document, the literal's range and text (its minus included when the minus is a sign, as in `v += -5`, but not in `a-5` or `v -= 5`), the bit, the width the hover shows and the token, and the client works out the new text. A sized literal's bits past its size, a sized literal with a minus, a literal too wide for its size and representations past 128 bits have no links.
+- Domain check (`domain-value`): a constraint comparing a field with a constant (`==`, `<`, `<=`, `>`, `>=`, either side) that no value of the field's `in [...]` domain satisfies is an error, as solving fails (LRM 7.2.1 d, e); under `if` or `->`, `soft` or in a `dynamic` constraint it is a warning. A constant assigned to such a field outside its domain, or given as its `default`, is an error too.
 
 ### Deprecated
 
@@ -113,6 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A call (`copy(...)`) resolves to a function when the name also names an action.
 - Completion no longer offers solve functions (such as `format`, `file_read`) inside target execs (body, run_start, run_end), nor target functions inside solve execs, the same rule the function-platform check applies (LRM 20.2.1.3).
 - `command:` links written in doc comments are made inert in hovers, completion documentation and signature help, so a client that trusts the server's own command links never runs one from a file.
+- Completion after `constraint ` (the one-item form, `constraint x == 4;`), after `->` and after an `if (...)` or `foreach (...)` head in a constraint offers what a constraint block does: the fields, random ones first, and the constraint keywords. It offered only `true`, `false` and bool values.
 
 ## [0.4.2] - 2025-05-14
 

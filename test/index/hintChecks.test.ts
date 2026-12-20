@@ -129,3 +129,42 @@ test('the message gives the value, the hint and where the hint is written', asyn
   assert.equal(m!.severity, 2);
   assert.equal(m!.message, "BIG (= 40), passed for 'len' of start_f(), is outside its documented @range 1..16 (lib.pss:8). Use a value within it, or update the comment if the hint is wrong.");
 });
+
+test('domains: constraints no value of a field\'s domain satisfies, and constants assigned outside it', async () => {
+  const src = `
+component pss_top {
+  action entry_a {
+    rand int in [1..10] n;
+    rand bit[8] in [2, 4..6, 200..] m;
+    int in [..0] neg;
+    rand int free;
+    constraint n == 100/*!domain-value*/;
+    constraint { n == 5; 100 == n/*!domain-value*/; n > 10/*!domain-value*/; n >= 10; 0 >= n/*!domain-value*/; n < 1/*!domain-value*/; n != 100; }
+    constraint c1 { (n == 2 * 50/*!domain-value*/); m == 3/*!domain-value*/; m == 5; m == 250; m < 2/*!domain-value*/; neg == 1/*!domain-value*/; neg == -4; free == 100; }
+    constraint if (free > 0) { n == 11/*!domain-value*/; }
+    constraint free > 0 -> n == 0/*!domain-value*/;
+    constraint soft n == 0/*!domain-value*/;
+    dynamic constraint d1 { n == 0/*!domain-value*/; }
+    constraint default n == 42/*!domain-value*/;
+    exec post_solve {
+      n = 11/*!domain-value*/;
+      n = 3;
+      neg = 5/*!domain-value*/;
+      if (n == 100) { }
+    }
+  }
+}
+`;
+  const { p, check } = await run({ 'a.pss': src });
+  const bad = checkProblems(p, check);
+  assert.deepEqual(bad, [], '\n' + bad.join('\n'));
+  const all = check(p.ids.get('a.pss')!);
+  const msg = (start: string) => all.find((x) => src.slice(x.start).startsWith(start))!;
+  const first = msg('n == 100');
+  assert.equal(first.severity, 1);
+  assert.equal(first.message, "n == 100 can never hold: 'n' is declared in [1..10] (a.pss:4), and no value in it is equal to 100. Solving will fail (LRM 7.2.1 d, e).");
+  assert.match(msg('n > 10').message, /no value in it is > 10\./);
+  // under if or ->, soft, and in a dynamic constraint: a warning
+  assert.deepEqual(all.filter((x) => /== (11|0)\b/.test(src.slice(x.start, x.end)) && src.slice(x.start, x.end).startsWith('n')).map((x) => x.severity), [2, 2, 2, 2]);
+  assert.equal(msg('11').message, "11 cannot be assigned to 'n': 'n' is declared in [1..10] (a.pss:4) (LRM 7.2.1 e).");
+});

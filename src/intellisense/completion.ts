@@ -143,6 +143,11 @@ export class Completer {
     const c = this.c;
     const refs = c.summary.refs;
     if (this.bindContext()) return this.items();
+    if (!c.designator && this.constraintItemStart()) {
+      // `constraint _`: a name, or the one item of the constraint (`constraint x < 4;`)
+      this.statement(true, 'constraint');
+      return this.items();
+    }
     if (c.designator) this.designators();
     else if (c.row >= 0) {
       const row = c.row;
@@ -330,6 +335,37 @@ export class Completer {
     return /(^|[^A-Za-z0-9_])else$/.test(text.slice(Math.max(0, i - 5), i + 1));
   }
 
+  private randFirst = false;
+
+  /**
+   * Whether a constraint item starts at the word (17.1, constraint_set): just
+   * after `constraint` (`constraint x < 4;`, or the constraint's name), or in
+   * a constraint after `->` or the head of an `if (...)` or `foreach (...)`.
+   */
+  private constraintItemStart(at = this.c.start): boolean {
+    const text = this.c.text;
+    const before = text.slice(Math.max(0, at - 400), at).replace(/\s+$/, '');
+    if (/(^|[^\w.$])constraint$/.test(before)) return !/(^|[^\w$])dynamic\s+constraint$/.test(before);
+    let head: string | undefined;
+    if (before.endsWith('->')) head = before;
+    else if (before.endsWith(')')) {
+      // the `(` that matches, and the keyword before it
+      let depth = 0;
+      let i = before.length - 1;
+      for (; i >= 0; i--) {
+        if (before[i] === ')') depth++;
+        else if (before[i] === '(' && --depth === 0) break;
+      }
+      if (i < 0 || !/(^|[^\w$])(if|foreach)\s*$/.test(before.slice(0, i))) return false;
+      head = before;
+    }
+    if (head === undefined) return false;
+    if (this.scopeKind() === 'constraint') return true;
+    // the one-item form: the statement began with `constraint`
+    const start = Math.max(head.lastIndexOf(';'), head.lastIndexOf('{'), head.lastIndexOf('}')) + 1;
+    return /^\s*constraint\b/.test(head.slice(start));
+  }
+
   /** The kind of scope that decides which statements can start here (blocks and loops take their context's kind). */
   private scopeKind(): ScopeKind {
     const scopes = this.c.summary.scopes;
@@ -347,8 +383,9 @@ export class Completer {
 
   // ------------------------------------------------------------ statements and keywords
 
-  private statement(withValues: boolean): void {
-    const kind = this.scopeKind();
+  private statement(withValues: boolean, kind = this.scopeKind()): void {
+    // in a constraint, random fields come first: they are what constraints are about
+    this.randFirst = kind === 'constraint';
     for (const k of statementKeywords(kind)) this.add({ label: k, rank: RANK.keyword, kind: CompletionItemKind.Keyword });
     const procedural = kind === 'exec' || kind === 'function' || kind === 'activity' || kind === 'constraint';
     if (withValues && procedural) this.values(true);
@@ -876,7 +913,7 @@ export class Completer {
     const ty = this.t.tyOfSym(s);
     const rank = this.rankOf(ty, expected);
     if (rank === undefined) return undefined;
-    return this.declCandidate(name, s, d, rank, ty);
+    return this.declCandidate(name, s, d, this.randFirst && statement && d.mods & Mod.RAND ? RANK.exact : rank, ty);
   }
 
   private declCandidate(name: string, s: DeclSym, d: Decl, rank: number, ty?: Ty): Candidate {
