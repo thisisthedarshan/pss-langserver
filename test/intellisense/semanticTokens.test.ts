@@ -76,10 +76,10 @@ component top_c {
     'util_p namespace declaration', 'twice function declaration', 'x parameter declaration', 'K variable declaration,readonly',
     'mode_e enum declaration', 'IDLE enumMember declaration', 'byte_t type declaration',
     'cfg_s struct declaration', 'W typeParameter declaration,readonly', 'T typeParameter declaration', 'W typeParameter readonly', 'T typeParameter',
-    'lanes property declaration', 'data_b buffer declaration', 'pkt_s stream declaration', 'phase_s state declaration', 'ch_r resource declaration',
-    'top_c component declaration', 'cfg property declaration', 'bufs property declaration', 'note method declaration',
+    'lanes property declaration,random', 'data_b buffer declaration', 'pkt_s stream declaration', 'phase_s state declaration', 'ch_r resource declaration',
+    'top_c component declaration', 'cfg property declaration,structTyped', 'bufs property declaration,flowObjectTyped', 'note method declaration',
     'watch_m monitor declaration', 'cg_c covergroup declaration', 'v parameter declaration', 'cp_v coverpoint declaration',
-    'go_a action declaration', 'out_b property declaration', 'ch property declaration', 'step1 label declaration', 'go_a action',
+    'go_a action declaration', 'out_b property declaration,flowObjectTyped', 'ch property declaration,resourceTyped', 'step1 label declaration', 'go_a action',
     'local_v variable declaration', 'util_p namespace', 'twice function', 'K variable readonly', 'i variable declaration', 'i variable',
   );
 });
@@ -104,7 +104,7 @@ component c {
 }
 `);
   has(got, 'old_f function declaration,deprecated', 'old_f function deprecated', 'MAX property declaration,readonly,static', 'MAX property readonly,static',
-    'base_a action declaration,abstract', 'base_a action abstract', 'v variable modification', 'n property modification', 'n property');
+    'base_a action declaration,abstract', 'base_a action abstract', 'v variable modification', 'n property modification,random', 'n property random');
   assert.equal(got.filter((g) => g === 'v variable modification').length, 2, 'v = and v += write; the initializer is the declaration');
 });
 
@@ -250,4 +250,54 @@ test('real code: sorted, single-line, non-empty and non-overlapping tokens, and 
     count += tokens.length;
   }
   assert.ok(count > 800, `${count} tokens`);
+});
+
+test('modifiers: rand fields, and the kind of type each field, handle, variable or parameter holds', async () => {
+  const got = await described(`
+enum mode_e { IDLE, RUN }
+struct cfg_s { rand int n; }
+buffer data_b { }
+resource ch_r { }
+component sub_c { }
+component top_c {
+  sub_c sub;
+  pool data_b bufs;
+  action leaf_a { }
+  action go_a {
+    rand mode_e m;
+    rand cfg_s cfg;
+    mode_e plain;
+    list<int> nums;
+    input data_b in_b;
+    lock ch_r ch;
+    leaf_a step;
+    activity { step; }
+    exec post_solve { int v = cfg.n; plain = m; }
+    function void use_f(mode_e arg) { }
+  }
+}
+`);
+  has(got,
+    'm property declaration,random,enumTyped',
+    'cfg property declaration,random,structTyped',
+    'plain property declaration,enumTyped',
+    'nums property declaration,collectionTyped',
+    'in_b property declaration,flowObjectTyped',
+    'ch property declaration,resourceTyped',
+    'step property declaration,actionTyped',
+    'sub property declaration,componentTyped',
+    'bufs property declaration,flowObjectTyped',
+    'arg parameter declaration,enumTyped',
+    'v variable declaration',
+    // References carry the same modifiers, plus modification where written.
+    'cfg property random,structTyped',
+    'n property random',
+    'plain property modification,enumTyped',
+    'm property random,enumTyped',
+  );
+});
+
+test('modifiers: comp is a component handle', async () => {
+  const got = await described('component c_c { action a_a { exec post_solve { int x = comp.k; } } int k; }\n');
+  has(got, 'comp variable readonly,defaultLibrary,componentTyped');
 });

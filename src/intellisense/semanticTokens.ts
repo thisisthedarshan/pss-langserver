@@ -45,7 +45,11 @@ export const TOKEN_TYPES = [
 ] as const;
 export type TokenType = (typeof TOKEN_TYPES)[number];
 
-export const TOKEN_MODIFIERS = ['declaration', 'readonly', 'static', 'abstract', 'deprecated', 'modification', 'defaultLibrary', 'inactive'] as const;
+export const TOKEN_MODIFIERS = [
+  'declaration', 'readonly', 'static', 'abstract', 'deprecated', 'modification', 'defaultLibrary', 'inactive',
+  // PSS: a `rand` field, and the kind of type a field, variable or parameter holds.
+  'random', 'enumTyped', 'structTyped', 'componentTyped', 'actionTyped', 'flowObjectTyped', 'resourceTyped', 'collectionTyped',
+] as const;
 export type TokenModifier = (typeof TOKEN_MODIFIERS)[number];
 
 /** The standard LSP type each PSS-specific type falls back to. */
@@ -119,6 +123,26 @@ const TYPE_OF_KIND: Partial<Record<DeclKind, TokenType>> = {
   label: 'label',
 };
 
+/** Declarations that hold a value, whose type kind becomes a modifier. */
+const VALUE_KINDS = new Set<DeclKind>([
+  'field', 'constField', 'componentField', 'actionHandle', 'pool', 'flowRef', 'resourceRef', 'variable', 'iterator',
+  'index', 'parameter', 'symbolParam', 'covergroupPort', 'annotationField', 'templateParam',
+]);
+
+/** The modifier for the kind of user type a value holds; monitors and covergroups have none. */
+const TYPED_BY_KIND: Partial<Record<DeclKind, TokenModifier>> = {
+  enum: 'enumTyped',
+  struct: 'structTyped',
+  component: 'componentTyped',
+  action: 'actionTyped',
+  actionForward: 'actionTyped',
+  overrideAction: 'actionTyped',
+  buffer: 'flowObjectTyped',
+  stream: 'flowObjectTyped',
+  state: 'flowObjectTyped',
+  resource: 'resourceTyped',
+};
+
 /** Scopes whose functions are methods of a type. */
 const TYPE_SCOPES = new Set(['component', 'action', 'struct', 'monitor', 'extend', 'importClass']);
 
@@ -137,6 +161,7 @@ class Tokenizer {
   private readonly s: FileSummary;
   private readonly out: SemanticToken[] = [];
   private readonly deprecated = new Map<string, boolean>();
+  private readonly typed = new Map<string, number>();
 
   constructor(
     private readonly e: Engine,
@@ -218,9 +243,11 @@ class Tokenizer {
 
   private modsOf(s: Sym): number {
     if (isPackage(s)) return isCorePackage(s.pkg) ? MOD_BIT.defaultLibrary : 0;
-    if (isBuiltin(s)) return MOD_BIT.defaultLibrary | (s.builtin === 'initial' ? 0 : MOD_BIT.readonly); // the solver or the tool sets them (9.1.5, 9)
+    if (isBuiltin(s)) return MOD_BIT.defaultLibrary | (s.builtin === 'initial' ? 0 : MOD_BIT.readonly) | (s.builtin === 'comp' ? MOD_BIT.componentTyped : 0); // the solver or the tool sets them (9.1.5, 9)
     const d = this.e.resolver.decl(s);
     let m = 0;
+    if (d.mods & Mod.RAND) m |= MOD_BIT.random;
+    if (VALUE_KINDS.has(d.kind)) m |= this.typedMod(s);
     if (d.mods & Mod.CONST || d.kind === 'constField' || (d.kind === 'templateParam' && isValueParam(d))) m |= MOD_BIT.readonly;
     if (d.mods & Mod.STATIC) m |= MOD_BIT.static;
     if (d.mods & Mod.ABSTRACT) m |= MOD_BIT.abstract;
@@ -228,6 +255,25 @@ class Tokenizer {
     const path = this.e.index.file(s.file)?.path;
     if (path && isCorePath(path)) m |= MOD_BIT.defaultLibrary;
     return m;
+  }
+
+  /** The modifier for the kind of type `s` holds: an enum, a struct, a component, ... or a collection. */
+  private typedMod(s: DeclSym): number {
+    const key = symKey(s);
+    let v = this.typed.get(key);
+    if (v === undefined) {
+      const t = deref(this.e.typer.tyOfSym(s));
+      v = 0;
+      if (t.k === 'collection') v = MOD_BIT.collectionTyped;
+      else if (t.k === 'enum') v = MOD_BIT.enumTyped;
+      else if (t.k === 'user') {
+        const kind = this.e.resolver.decl(t.decl)?.kind;
+        const mod = kind && TYPED_BY_KIND[kind];
+        v = mod ? MOD_BIT[mod] : 0;
+      }
+      this.typed.set(key, v);
+    }
+    return v;
   }
 
   private isDeprecated(s: DeclSym): boolean {
