@@ -28,6 +28,7 @@ import type { Node, Tree } from '../walker/parser';
 import { FormatOptions } from './options';
 import { visualWidth } from './width';
 import { alignLines } from './align';
+import { wrapLines } from './wrap';
 
 export interface Tok {
   node: Node;
@@ -45,13 +46,15 @@ export interface Part { text: string; sep: string; tok: Tok; depth: number }
 
 export interface Line {
   indent: string;
-  /** Indent at this part's column plus one indent level, resolved after alignment. */
-  anchor?: { line: Line; part: number };
+  /** Indent at this part's column plus `extra`, resolved after alignment. */
+  anchor?: { line: Line; part: number; extra: number };
   parts: Part[];
   /** Copied from the input: not aligned, wrapped or re-indented. */
   verbatim: boolean;
   /** The innermost `{ }` the line starts in (0: file level). */
   block: number;
+  /** Continues a statement begun on an earlier line: alignment passes over it. */
+  cont?: boolean;
   trail: string;
 }
 
@@ -163,7 +166,7 @@ function breaks(a: Tok, b: Tok, n: number, parenDepth: number, inList: boolean):
   return clamp(n);
 }
 
-interface Open { tok: Tok; kind: 'brace' | 'paren'; block: number; openIndent: number; anchor?: { line: Line; part: number } }
+interface Open { tok: Tok; kind: 'brace' | 'paren'; block: number; openIndent: number; anchor?: Line['anchor'] }
 
 /** Visual column where `part` starts on `line` (its indent resolved). */
 export function partColumn(line: Line, part: number, tab: number): number {
@@ -203,14 +206,14 @@ export function layoutLines(text: string, toks: Tok[], verbatim: Set<number>, o:
     return byStart.get(n.startIndex) ?? toks.indexOf(t);
   };
 
-  const indentFor = (i: number): { width: number; anchor?: { line: Line; part: number } } => {
+  const indentFor = (i: number): { width: number; anchor?: Line['anchor']; cont?: boolean } => {
     const b = toks[i];
     const top = stack[stack.length - 1];
     if (b.text === '}' && top?.kind === 'brace') return { width: (braces() - 1) * tab };
-    if ((b.text === ')' || b.text === ']') && top?.kind === 'paren') return { width: top.openIndent };
-    if (top?.kind === 'paren') return top.anchor ? { width: 0, anchor: top.anchor } : { width: top.openIndent + 2 * tab };
+    if ((b.text === ')' || b.text === ']') && top?.kind === 'paren') return { width: top.openIndent, cont: true };
+    if (top?.kind === 'paren') return top.anchor ? { width: 0, anchor: top.anchor, cont: true } : { width: top.openIndent + 2 * tab, cont: true };
     const s = statementStart(b);
-    if (s < i && b.text !== 'else' && indentOf[s] >= 0) return { width: indentOf[s] + 2 * tab };
+    if (s < i && b.text !== 'else' && indentOf[s] >= 0) return { width: indentOf[s] + 2 * tab, cont: true };
     return { width: braces() * tab };
   };
 
@@ -218,7 +221,7 @@ export function layoutLines(text: string, toks: Tok[], verbatim: Set<number>, o:
     const ind = indentText === undefined ? indentFor(i) : { width: visualWidth(indentText, 0, tab) };
     const line: Line = {
       indent: indentText ?? ' '.repeat(ind.width), anchor: indentText === undefined ? ind.anchor : undefined,
-      parts: [], verbatim: false, block: innerBlock(), trail: '',
+      parts: [], verbatim: false, block: innerBlock(), trail: '', cont: ind.cont,
     };
     lines.push(line);
     return line;
@@ -252,13 +255,24 @@ export function layoutLines(text: string, toks: Tok[], verbatim: Set<number>, o:
         newLine = true;
       } else sep = spacing(a, b, gap);
     }
-    if (newLine) line = startLine(i);
+    if (newLine) {
+      const prev = line;
+      line = startLine(i);
+      // A comment continuing the trailing comment of the line above, in its column, stays under it.
+      if (b.type === 'comment' && prev && lines[lines.length - 2] === prev && prev.parts.length > 1 && !prev.verbatim) {
+        const above = prev.parts[prev.parts.length - 1];
+        if (above.tok.type === 'comment' && column(text, above.tok.start, tab) === column(text, b.start, tab)) {
+          line.anchor = { line: prev, part: prev.parts.length - 1, extra: 0 };
+          line.cont = true;
+        }
+      }
+    }
     const cur = line!;
     const first = cur.parts.length === 0;
     if (first) indentOf[i] = cur.anchor ? -1 : visualWidth(cur.indent, 0, tab);
     let txt = b.text;
     if (first && b.type === 'comment' && txt.includes('\n') && !cur.anchor && !cur.verbatim && !verbatim.has(b.row)) {
-      txt = shiftComment(txt, visualWidth(cur.indent, 0, tab) - visualWidth(text.slice(text.lastIndexOf('\n', b.start - 1) + 1, b.start), 0, tab));
+      txt = shiftComment(txt, visualWidth(cur.indent, 0, tab) - column(text, b.start, tab));
     }
     if (verbatim.has(b.row) || verbatim.has(b.endRow)) cur.verbatim = true;
     if (b.text === ')' || b.text === ']' || b.text === '}') {
@@ -273,7 +287,7 @@ export function layoutLines(text: string, toks: Tok[], verbatim: Set<number>, o:
         // The callee path (`obj.f`, `pkg::f`) starts the anchor.
         let j = i - 1;
         while (j >= 2 && (toks[j - 1].text === '.' || toks[j - 1].text === '::') && toks[j - 2].type === 'identifier' && lineOf[j - 2] === cur) j -= 2;
-        anchor = { line: cur, part: cur.parts.indexOf(cur.parts.find(p => p.tok === toks[j])!) };
+        anchor = { line: cur, part: cur.parts.findIndex(p => p.tok === toks[j]), extra: tab };
       }
       const lineIndent = cur.anchor ? 0 : visualWidth(cur.indent, 0, tab);
       stack.push({ tok: b, kind: 'paren', block: 0, openIndent: lineIndent, anchor });
@@ -283,6 +297,10 @@ export function layoutLines(text: string, toks: Tok[], verbatim: Set<number>, o:
   }
   return lines;
 }
+
+/** Visual column of `offset` in `text`. */
+const column = (text: string, offset: number, tab: number): number =>
+  visualWidth(text.slice(text.lastIndexOf('\n', offset - 1) + 1, offset), 0, tab);
 
 /** Shifts the lines after the first of a block comment by `delta` columns, when every one can move that far. */
 function shiftComment(text: string, delta: number): string {
@@ -296,7 +314,7 @@ function shiftComment(text: string, delta: number): string {
 export function resolveAnchors(lines: Line[], tab: number): void {
   for (const l of lines) {
     if (!l.anchor) continue;
-    l.indent = ' '.repeat(partColumn(l.anchor.line, l.anchor.part, tab) + tab);
+    l.indent = ' '.repeat(partColumn(l.anchor.line, l.anchor.part, tab) + l.anchor.extra);
     l.anchor = undefined;
   }
 }
@@ -317,6 +335,26 @@ const sameTokens = (x: Tok[], y: Tok[]): string | undefined => {
   return undefined;
 };
 
+/** One formatting pass over `src` (LF line endings): its text, or undefined when it has no tokens. */
+function pass(src: string, parse: Parse, o: FormatOptions): { out: string; toks: Tok[] } | undefined {
+  const tree = parse(src);
+  try {
+    const toks = tokens(tree.rootNode);
+    if (!toks.length) return undefined;
+    const verbatim = errorRows(tree.rootNode);
+    const lines = layoutLines(src, toks, verbatim, o);
+    alignLines(lines, o);
+    resolveAnchors(lines, o.tabspaces);
+    let out = renderLines(wrapLines(lines, o));
+    const tail = src.slice(toks[toks.length - 1].end);
+    if (verbatim.has(toks[toks.length - 1].endRow)) out += tail;
+    else if (tail.includes('\n')) out += '\n';
+    return { out, toks };
+  } finally {
+    tree.delete();
+  }
+}
+
 /** Formats `text`; see the file comment for what may change. */
 export function formatText(text: string, parse: Parse, o: FormatOptions): FormatResult {
   const unchanged = (refused?: string): FormatResult => ({ text, changed: false, refused });
@@ -324,28 +362,22 @@ export function formatText(text: string, parse: Parse, o: FormatOptions): Format
   if (text.includes('\r') && text.replace(/\r\n/g, '').includes('\r')) return unchanged('mixed or bare CR line endings');
   if (crlf && /(^|[^\r])\n/.test(text)) return unchanged('mixed line endings');
   const src = crlf ? text.replace(/\r\n/g, '\n') : text;
-  const tree = parse(src);
-  try {
-    const toks = tokens(tree.rootNode);
-    if (!toks.length) return unchanged();
-    const verbatim = errorRows(tree.rootNode);
-    const lines = layoutLines(src, toks, verbatim, o);
-    alignLines(lines, o);
-    resolveAnchors(lines, o.tabspaces);
-    let out = renderLines(lines);
-    const tail = src.slice(toks[toks.length - 1].end);
-    if (verbatim.has(toks[toks.length - 1].endRow)) out += tail;
-    else if (tail.includes('\n')) out += '\n';
-    const again = parse(out);
-    try {
-      const problem = sameTokens(toks, tokens(again.rootNode));
-      if (problem) return unchanged(problem);
-    } finally {
-      again.delete();
-    }
-    if (crlf) out = out.replace(/\n/g, '\r\n');
-    return { text: out, changed: out !== text };
-  } finally {
-    tree.delete();
+  const first = pass(src, parse, o);
+  if (!first) return unchanged();
+  let out = first.out;
+  // Lines the wrapper broke are laid out again as if the user had broken them, until nothing moves.
+  for (let k = 0; o.wrapAt > 0 && k < 4; k++) {
+    const next = pass(out, parse, o)!.out;
+    if (next === out) break;
+    out = next;
   }
+  const again = parse(out);
+  try {
+    const problem = sameTokens(first.toks, tokens(again.rootNode));
+    if (problem) return unchanged(problem);
+  } finally {
+    again.delete();
+  }
+  if (crlf) out = out.replace(/\n/g, '\r\n');
+  return { text: out, changed: out !== text };
 }

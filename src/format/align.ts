@@ -58,9 +58,10 @@ function chunks(lines: Line[], pattern: string, global: boolean): Item[][] {
     if (cur && ++gap >= 3) flush();
   };
   for (const l of lines) {
-    if (l.verbatim || l.anchor) { flush(); continue; }
+    if (l.verbatim) { flush(); continue; }
+    if (l.anchor) continue;
     if (!l.parts.length) { miss(); continue; }
-    if (commentOnly(l)) continue;
+    if (commentOnly(l) || l.cont) continue;
     const key = keyOf(l);
     const part = occurrence(l, pattern);
     if (global) {

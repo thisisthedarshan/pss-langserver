@@ -59,3 +59,8 @@ test('lines at another indent or block are separate chunks', async () => {
   const r = await fmt(lines('struct s {', 'int a = 1;', 'int long_b = 2;', '}', 'struct t {', 'int c = 3;', '}'), { formatPatterns: ['='], alignScope: 'global' });
   assert.equal(r.text, lines('struct s {', '    int a      = 1;', '    int long_b = 2;', '}', 'struct t {', '    int c = 3;', '}'));
 });
+
+test('a comment continued under a trailing comment follows it', async () => {
+  const r = await fmt(body('a = 1;     // first part', '           // second part', 'long_name = 2;', '// own line'), { formatPatterns: ['=', '//'] });
+  assert.deepEqual(inner(r.text), ['a         = 1; // first part', '               // second part', 'long_name = 2;', '// own line']);
+});
