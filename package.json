@@ -1,6 +1,6 @@
 {
   "name": "pss-langserver",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "author": "Darshan",
   "license": "GPL-3.0-only",
   "displayName": "PSS Language Server",
@@ -8,6 +8,13 @@
   "main": "dist/pss-langserver",
   "icon": "media/icon.jpeg",
   "type": "commonjs",
+  "files": [
+    "dist/",
+    "CHANGELOG.md",
+    "media/",
+    "FEATURES.md",
+    "IDE-Setup.md"
+  ],
   "bin": {
     "pss-langserver": "./dist/pss-langserver.js",
     "pss-format": "./dist/format-cli.js"

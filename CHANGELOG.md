@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 ### Added
 
 - A Tree-sitter grammar for PSS 3.1 in `src/grammar/treesitter`, written from Annex B of the PSS 3.1 LRM. It is split into one file per Annex B section, with an external scanner for triple-quoted strings. It is not used by the language server yet.
@@ -127,6 +129,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The npm package now holds only the built server, its grammar and its documentation. The old `.npmignore` matched nothing, so packages also carried the TypeScript sources, the tests and the ANTLR jar.
 - Completion of members where a type is expected (`n = comp.cfg.`) no longer hides a struct or collection member that leads to a value of that type (`sub` when `sub.deep` is an int, a list whose `size()` fits); such members follow the direct fits.
 - A client that cannot show the startup message no longer brings the server down: the rejected `window/showMessageRequest` was unhandled.
 - Watched-file changes reach the index: the entry file registered a second handler for them that replaced the server's.
