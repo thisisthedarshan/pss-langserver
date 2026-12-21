@@ -66,6 +66,6 @@
     "test:intellisense": "tsc -p tsconfig.test.json && node --test .test-out/test/intellisense/",
     "test:walker:update": "tsc -p tsconfig.test.json && PSS_GOLDEN_UPDATE=1 node --test .test-out/test/walker/golden.test.js",
     "test:format": "tsc -p tsconfig.test.json && node --test .test-out/test/format/",
-    "test": "tsc -p tsconfig.test.json && node --test .test-out/test/"
+    "test": "tsc -p tsconfig.test.json && node --test \".test-out/test/**/*.test.js\""
   }
 }

@@ -131,6 +131,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `npm test` finds the tests on Node 24, which does not take a folder as a test path, so the release workflow runs them.
 - The npm package now holds only the built server, its grammar and its documentation. The old `.npmignore` matched nothing, so packages also carried the TypeScript sources, the tests and the ANTLR jar.
 - Completion of members where a type is expected (`n = comp.cfg.`) no longer hides a struct or collection member that leads to a value of that type (`sub` when `sub.deep` is an int, a list whose `size()` fits); such members follow the direct fits.
 - A client that cannot show the startup message no longer brings the server down: the rejected `window/showMessageRequest` was unhandled.
