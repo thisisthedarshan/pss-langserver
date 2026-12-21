@@ -28,7 +28,7 @@ export function version() {
 const package_name = 'pss-langserver';
 /* Copyright */
 const copyright = `
-    Copyright (C) 2025 Darshan(@thisisthedarshan)
+    Copyright (C) 2025-2026 Darshan(@thisisthedarshan)
     
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
