@@ -1,27 +1,54 @@
-name: Publish to NPM
+# Publishes the package to npm when a release is published on GitHub, with
+# npm trusted publishing (OIDC): no token is stored in the repository, and npm
+# adds a provenance statement. The trusted publisher on npmjs.com names this file.
+#
+# The package is staged, not published: it goes live once a maintainer
+# approves it with 2FA, on npmjs.com (Staged Packages) or with
+# `npm stage approve <stage-id>`.
+name: Publish to npm
 
 on:
   release:
-    types: [created]
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # for npm's OIDC token exchange
 
 jobs:
-  build:
+  publish:
+    # A pre-release on GitHub publishes nothing.
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v2
+      - uses: actions/checkout@v6
 
-      - name: Setup Node
-        uses: actions/setup-node@v2
+      - uses: actions/setup-node@v6
         with:
-          node-version: '16'
-          registry-url: 'https://registry.npmjs.org'
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false # never use caching in release builds
 
-      - name: Install dependencies and build 🔧
-        run: npm ci
-
-      - name: Publish package on NPM 📦
-        run: npm publish
+      - name: Check that the release tag matches the version in package.json
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "$version" ]; then
+            echo "::error::The release tag is $TAG, but package.json says $version."
+            exit 1
+          fi
+
+      # Staged publishing needs npm 11.15.0 or later.
+      - run: npm install --global npm@11
+
+      - run: npm ci
+
+      # Generates the grammar, builds its WebAssembly module (tree-sitter fetches
+      # its own WASI SDK) and compiles the server.
+      - run: npm run rebuild
+
+      - run: npm test
+
+      # prepublishOnly rebuilds dist/ the same way before the package is made.
+      - run: npm stage publish

@@ -79,7 +79,8 @@ function randomEdit(text: string, r: () => number): string {
 test('incremental reparses give the same tree as a full parse, over random edits to every input', async () => {
   const parser = await getParser();
   const inputs = [...corpusInputs(), ...lrmInputs(), ...labInputs()];
-  assert.ok(inputs.length > 100);
+  // The grammar corpus is committed; the LRM examples and labs are only on machines that have them.
+  assert.ok(inputs.length >= corpusInputs().length && corpusInputs().length > 50);
   let edits = 0;
   inputs.forEach((input, n) => {
     const r = rng(n + 1);
@@ -107,5 +108,5 @@ test('incremental reparses give the same tree as a full parse, over random edits
     }
     tree.delete();
   });
-  assert.ok(edits > 600);
+  assert.equal(edits, inputs.length * 6);
 });

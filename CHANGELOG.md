@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `npm test` runs every test suite. The tests that need the LRM examples or the labs, which are not in the repository, are skipped where they are missing.
 - A Tree-sitter grammar for PSS 3.1 in `src/grammar/treesitter`, written from Annex B of the PSS 3.1 LRM. It is split into one file per Annex B section, with an external scanner for triple-quoted strings. It is not used by the language server yet.
 - Triple-quoted strings are parsed into mustache expressions, control-flow and variable directives, embedded comments and plain text.
 - Forward declarations of actions (`action start;`, as in Example 222 of the LRM) parse as `action_forward_declaration`. Annex B has no such form; the node lets the language server report one that no `extend` completes.
@@ -109,6 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Releases go to npm from GitHub Actions (`.github/workflows/publish.yml`) with npm trusted publishing, when a release is published on GitHub: no token is stored, each version carries a provenance statement, and it is staged, going live once a maintainer approves it on npmjs.com. The workflow checks that the release tag matches `package.json`, builds the grammar and runs the tests first.
 - The build compiles only what the server reaches from `src/pss-langserver.ts`: the deprecated ANTLR grammar and parser (`src/grammar/antlr/`, `src/grammar/*.ts`, `src/parser/`) stay in the tree for reference but are no longer generated or built, and `antlr4` and `lodash.debounce` are no longer dependencies. `make grammar` and `npm run rebuild` build the Tree-sitter grammar instead of running ANTLR, and `make clean` no longer deletes the ANTLR files.
 - `npm run build` copies the compiled grammar (`tree-sitter-pss.wasm`) into `dist/`, so `dist/` is the complete server; it fails with the command to run when the grammar has not been built (`npm run grammar:wasm`).
 - Syntax errors say where they are and what may be written there ("Unexpected 'X' in an action. Expected a field (rand, input, ...), a constraint, ..."), suggest a near keyword for a misspelling ("'inout' is not a keyword here; did you mean 'input'?"), call a keyword-led statement that does not parse incomplete or malformed, and explain a '{' block in a type body. An error is underlined on its first line only: the parser may have skipped many lines of valid code after it.
