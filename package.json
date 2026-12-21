@@ -16,8 +16,8 @@
     "IDE-Setup.md"
   ],
   "bin": {
-    "pss-langserver": "./dist/pss-langserver.js",
-    "pss-format": "./dist/format-cli.js"
+    "pss-langserver": "dist/pss-langserver.js",
+    "pss-format": "dist/format-cli.js"
   },
   "engines": {
     "node": "*"

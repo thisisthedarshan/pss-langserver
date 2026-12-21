@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The `bin` paths in `package.json` are written the way npm stores them, so publishing no longer warns that they were "invalid and removed" (they never were). The lock file lists `pss-format` too.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added
