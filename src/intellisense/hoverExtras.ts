@@ -105,6 +105,9 @@ function editable(lit: Literal, size: number, bit: number): { start: number; end
 /** The widest representation whose bits get links: past it the hover would carry too many. */
 const MAX_LINKED_WIDTH = 128;
 
+/** The widest number shown bit by bit. */
+const MAX_SHOWN_WIDTH = 4096;
+
 /** Bits needed: unsigned for a positive value, two's complement for a negative one. */
 function bitLength(v: bigint): number {
   if (v >= 0n) return Math.max(1, v.toString(2).length);
@@ -133,6 +136,8 @@ export function numberHover(leaf: Node, link?: BitLink): Hover | undefined {
   const lit = literalAt(leaf);
   if (!lit) return undefined;
   const size = lit.width; // the literal's own width, or what its value needs
+  const range = { start: lit.start, end: lit.end };
+  if (size > MAX_SHOWN_WIDTH) return { contents: { kind: 'markdown', value: `*A number of ${size} bits: too wide to show.*` }, range };
   const sizeMask = (1n << BigInt(size)) - 1n;
   const truncated = lit.sized && (lit.value >= 0n ? lit.value > sizeMask : -lit.value > 1n << BigInt(size - 1));
   // the bits of the literal itself, then widened to the representation (sign-extended when negative or signed)

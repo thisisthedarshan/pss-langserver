@@ -78,33 +78,36 @@ const OPERATOR_CHARS = '+-*/%<>=!&|^~?:';
 
 export function tokens(root: Node): Tok[] {
   const out: Tok[] = [];
-  const visit = (n: Node): void => {
+  // A stack, not recursion (here and in errorRows): code can be nested deeper than calls can.
+  const stack: [Node, string][] = [[root, '']];
+  while (stack.length) {
+    const [n, parent] = stack.pop()!;
     if (n.childCount === 0 || n.type === 'string_literal' || n.type === 'comment') {
-      if (n.isMissing || n.startIndex === n.endIndex) return;
+      if (n.isMissing || n.startIndex === n.endIndex) continue;
       out.push({
         node: n, type: n.type, text: n.text, start: n.startIndex, end: n.endIndex,
-        row: n.startPosition.row, endRow: n.endPosition.row, parent: n.parent?.type ?? '',
+        row: n.startPosition.row, endRow: n.endPosition.row, parent,
       });
-      return;
+      continue;
     }
-    for (const c of n.children) visit(c);
-  };
-  visit(root);
+    for (const c of [...n.children].reverse()) stack.push([c, n.type]);
+  }
   return out;
 }
 
 /** Rows the parser could not read: every row of an ERROR node, and the row of a MISSING one. */
 function errorRows(root: Node): Set<number> {
   const rows = new Set<number>();
-  const visit = (n: Node): void => {
+  const stack = [root];
+  while (stack.length) {
+    const n = stack.pop()!;
     if (n.isError) {
       for (let r = n.startPosition.row; r <= n.endPosition.row; r++) rows.add(r);
-      return;
+      continue;
     }
     if (n.isMissing) rows.add(n.startPosition.row);
-    if (n.hasError) for (const c of n.children) visit(c);
-  };
-  visit(root);
+    if (n.hasError) for (const c of n.children) stack.push(c);
+  }
   return rows;
 }
 
@@ -167,7 +170,8 @@ function breaks(a: Tok, b: Tok, n: number, parenDepth: number, inList: boolean, 
   return n;
 }
 
-interface Open { tok: Tok; kind: 'brace' | 'paren'; block: number; openIndent: number; anchor?: Line['anchor'] }
+/** An open bracket, with the block it is in (or starts) and how many `(` and `[` are open up to it. */
+interface Open { tok: Tok; kind: 'brace' | 'paren'; block: number; parens: number; openIndent: number; anchor?: Line['anchor'] }
 
 /** Visual column where `part` starts on `line` (its indent resolved). */
 export function partColumn(line: Line, part: number, tab: number): number {
@@ -187,9 +191,9 @@ export function layoutLines(text: string, toks: Tok[], verbatim: Set<number>, o:
   const byStart = new Map<number, number>();
   toks.forEach((t, i) => byStart.set(t.start, i));
   let nextBlock = 1;
-  const braces = (): number => stack.filter(s => s.kind === 'brace').length;
-  const parens = (): number => stack.filter(s => s.kind === 'paren').length;
-  const innerBlock = (): number => [...stack].reverse().find(s => s.kind === 'brace')?.block ?? 0;
+  const parens = (): number => stack[stack.length - 1]?.parens ?? 0;
+  const braces = (): number => stack.length - parens();
+  const innerBlock = (): number => stack[stack.length - 1]?.block ?? 0;
 
   const containers = new Map<number, boolean>();
   const isContainer = (n: Node): boolean => {
@@ -200,17 +204,17 @@ export function layoutLines(text: string, toks: Tok[], verbatim: Set<number>, o:
     }
     return v;
   };
-  /** Index of the first token of the statement `t` is in. */
+  /** The statement each node is in, from the root down: `parent` walks from the root each time, too slow for a long expression. */
   const statements = new Map<number, Node>();
-  const statementOf = (node: Node): Node => {
-    let n = statements.get(node.id);
-    if (!n) {
-      n = node;
-      while (n.parent && !isContainer(n.parent)) n = n.parent;
-      statements.set(node.id, n);
-    }
-    return n;
-  };
+  const pending: [Node, Node][] = toks.length ? [[toks[0].node.tree.rootNode, toks[0].node.tree.rootNode]] : [];
+  while (pending.length) {
+    const [n, statement] = pending.pop()!;
+    statements.set(n.id, statement);
+    const own = isContainer(n);
+    for (const c of n.children) pending.push([c, own ? c : statement]);
+  }
+  const statementOf = (node: Node): Node => statements.get(node.id) ?? node;
+  /** Index of the first token of the statement `t` is in. */
   const statementStart = (t: Tok): number => byStart.get(statementOf(t.node).startIndex) ?? toks.indexOf(t);
 
   const indentFor = (i: number): { width: number; anchor?: Line['anchor']; cont?: boolean } => {
@@ -299,9 +303,9 @@ export function layoutLines(text: string, toks: Tok[], verbatim: Set<number>, o:
         anchor = { line: cur, part: cur.parts.findIndex(p => p.tok === toks[j]), extra: tab };
       }
       const lineIndent = cur.anchor ? 0 : visualWidth(cur.indent, 0, tab);
-      stack.push({ tok: b, kind: 'paren', block: 0, openIndent: lineIndent, anchor });
+      stack.push({ tok: b, kind: 'paren', block: innerBlock(), parens: parens() + 1, openIndent: lineIndent, anchor });
     } else if (b.text === '{') {
-      stack.push({ tok: b, kind: 'brace', block: nextBlock++, openIndent: 0 });
+      stack.push({ tok: b, kind: 'brace', block: nextBlock++, parens: parens(), openIndent: 0 });
     }
   }
   return lines;
@@ -356,15 +360,24 @@ function keptRows(lines: Line[]): Set<number> {
   return rows;
 }
 
+/** Blocks nested deeper than this are not formatted: with the indentation of each level, the text would be huge. */
+const MAX_BLOCKS = 1000;
+
 /**
  * One formatting pass over `src` (LF line endings): its text and the rows of it copied as
  * written, or undefined when it has no tokens. Rows in `keep` are copied as written too.
  */
-function pass(src: string, parse: Parse, o: FormatOptions, keep = new Set<number>()): { out: string; toks: Tok[]; kept: Set<number> } | undefined {
+function pass(src: string, parse: Parse, o: FormatOptions, keep = new Set<number>()): { out: string; toks: Tok[]; kept: Set<number>; refused?: string } | undefined {
   const tree = parse(src);
   try {
     const toks = tokens(tree.rootNode);
     if (!toks.length) return undefined;
+    let depth = 0;
+    for (const t of toks) {
+      if (t.text === '{') depth++;
+      else if (t.text === '}') depth--;
+      if (depth > MAX_BLOCKS) return { out: src, toks, kept: keep, refused: `blocks nested more than ${MAX_BLOCKS} deep` };
+    }
     const verbatim = errorRows(tree.rootNode);
     for (const r of keep) verbatim.add(r);
     const lines = layoutLines(src, toks, verbatim, o);
@@ -389,7 +402,7 @@ export function formatText(text: string, parse: Parse, o: FormatOptions): Format
   if (crlf && /(^|[^\r])\n/.test(text)) return unchanged('mixed line endings');
   const src = crlf ? text.replace(/\r\n/g, '\n') : text;
   const first = pass(src, parse, o);
-  if (!first) return unchanged();
+  if (!first || first.refused) return unchanged(first?.refused);
   let { out, kept } = first;
   // Lines the wrapper broke are laid out again as if the user had broken them, until nothing moves.
   // The rows copied as written stay copied: the parser may place its errors elsewhere in the new text.

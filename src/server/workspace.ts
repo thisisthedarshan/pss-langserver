@@ -29,6 +29,7 @@
  */
 
 import { isFileList, readFileList } from './fileList';
+import { readText } from '../readText';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -67,8 +68,6 @@ const SKIP_DIRS = new Set(['node_modules', '.git', '.hg', '.svn', 'build', 'dist
 /** Caps for the directory project of a file outside the workspace (design 6). */
 const DIR_DEPTH = 5;
 const DIR_FILES = 2000;
-/** Files over this size are skipped (design 6 indexes them for declarations only; not built yet). */
-const MAX_FILE = 2 * 1024 * 1024;
 /** Edits wait this long before the summary is rebuilt, for files of this size and more (design 13). */
 const DEBOUNCE_MS = 150;
 const DEBOUNCE_FROM = 50 * 1024;
@@ -161,7 +160,7 @@ export class Workspace {
     for (const list of this.listFiles) {
       const l = readFileList(list, (p) => {
         try {
-          return fs.readFileSync(p, 'utf8');
+          return readText(p);
         } catch {
           return undefined;
         }
@@ -221,17 +220,19 @@ export class Workspace {
   }
 
   private indexDisk(p: string): void {
-    let text: string;
+    let text: string | undefined;
     try {
-      if (fs.statSync(p).size > MAX_FILE) return;
-      text = fs.readFileSync(p, 'utf8');
+      text = readText(p);
     } catch {
       this.index.removeFile(p);
       return;
     }
+    if (text === undefined) return; // too large (design 6 indexes those for declarations only; not built yet), or not a file
     const tree = this.parser.parse(text);
     try {
       this.index.setFile(p, summarizeWithRecovery(this.parser, tree, text));
+    } catch (e) {
+      this.opts.log?.(`${p} is skipped: ${(e as Error).message}`); // one file must not keep the others from loading
     } finally {
       tree.delete();
     }
@@ -416,11 +417,11 @@ export class Workspace {
     const opts = { partial: this.isPartial(file) };
     const all: { start: number; end: number; severity: 1 | 2 | 3 | 4; code: string; message: string }[] = [
       ...s.diagnostics,
-      ...checkFile(this.typer.r, file, opts),
-      ...checkTypes(this.typer, file, opts),
-      ...checkSemantics(this.typer, file, opts),
-      ...(this.engine.docTable(file)?.problems ?? []),
-      ...checkHintValues(this.typer, file, this.textOf(file) ?? '', (f) => this.engine.docTable(f)),
+      ...unlessTooDeep(() => checkFile(this.typer.r, file, opts)),
+      ...unlessTooDeep(() => checkTypes(this.typer, file, opts)),
+      ...unlessTooDeep(() => checkSemantics(this.typer, file, opts)),
+      ...unlessTooDeep(() => this.engine.docTable(file)?.problems ?? []),
+      ...unlessTooDeep(() => checkHintValues(this.typer, file, this.textOf(file) ?? '', (f) => this.engine.docTable(f))),
     ];
     const seen = new Set<string>();
     const out: Problem[] = [];
@@ -435,6 +436,16 @@ export class Workspace {
 }
 
 export type { IndexProblem };
+
+/** What a check finds, or nothing when code is nested too deep for it: the other checks still report. */
+function unlessTooDeep<T>(check: () => T[]): T[] {
+  try {
+    return check();
+  } catch (e) {
+    if (e instanceof RangeError) return [];
+    throw e;
+  }
+}
 
 /** A `file:` URI as a real path (symlinks and case variants collapse to one file, design 6). */
 export function uriToPath(uri: string): string {

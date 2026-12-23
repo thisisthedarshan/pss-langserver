@@ -196,9 +196,10 @@ export function literalType(text: string): { ty: Ty; value: bigint | undefined }
 /** Whether `value` fits in an integer type without losing bits. */
 export function fits(value: bigint, t: Ty): boolean {
   if (t.k !== 'int' || t.bits === undefined) return true;
-  const max = t.signed ? (1n << BigInt(t.bits - 1)) - 1n : (1n << BigInt(t.bits)) - 1n;
-  const min = t.signed ? -(1n << BigInt(t.bits - 1)) : 0n;
-  return value >= min && value <= max;
+  if (value < 0n && !t.signed) return false;
+  // by the bits the value needs: the type may be far wider than a number can be
+  const v = value < 0n ? -value - 1n : value;
+  return (v === 0n ? 0 : v.toString(2).length) + (t.signed ? 1 : 0) <= t.bits;
 }
 
 // ------------------------------------------------------------ built-in methods

@@ -44,6 +44,12 @@ const EXPRESSIONS = new Set([
 /** Expression nodes with no references of their own: their operands are pushed on the walk stack. */
 const OPERATORS = new Set(['binary_expression', 'unary_expression', 'paren_expression', 'conditional_expression']);
 
+/**
+ * The elements of a type name, or of the `a::b::` before a reference (nothing else in either is one).
+ * Not `childrenForFieldName('scope')`, whose time grows with the square of their number.
+ */
+const scopeElems = (n: Node): Node[] => n.namedChildren.filter((c) => c.type === 'type_identifier_elem');
+
 const TRAILING_DOC = /^(\/\/[/!]<|\/\*[*!]<)/;
 
 const ACCESS: Record<string, number> = { public: Mod.PUBLIC, protected: Mod.PROTECTED, private: Mod.PRIVATE };
@@ -308,7 +314,7 @@ class Walker {
 
   private namedType(n: Node, role: Role): TypeRef {
     const global = !!n.childForFieldName('global');
-    const elems = [...n.childrenForFieldName('scope'), n.childForFieldName('name')].filter((e): e is Node => !!e && !e.isMissing && e.startIndex < e.endIndex);
+    const elems = scopeElems(n).filter((e) => !e.isMissing && e.startIndex < e.endIndex);
     const path: PathElem[] = [];
     let head = -1;
     const lists: (Node | null)[] = [];
@@ -353,7 +359,7 @@ class Walker {
   }
 
   private scopeParts(n: Node): ChainPart[] {
-    return n.childrenForFieldName('scope').map((e) => ({ name: e.childForFieldName('name') ?? e, ns: true, after: [e.childForFieldName('arguments')] }));
+    return scopeElems(n).map((e) => ({ name: e.childForFieldName('name') ?? e, ns: true, after: [e.childForFieldName('arguments')] }));
   }
 
   private memberParts(elems: Node[]): ChainPart[] {
@@ -409,7 +415,7 @@ class Walker {
       const n = stack.pop()!;
       if (n.isError) continue;
       if (n !== root && OPERATORS.has(n.type)) {
-        for (let i = n.namedChildCount - 1; i >= 0; i--) stack.push(n.namedChild(i)!);
+        for (const c of [...n.namedChildren].reverse()) stack.push(c);
         continue;
       }
       this.exprNode(n, n === root ? role : Role.READ, stack);
@@ -448,7 +454,7 @@ class Walker {
       case 'null_ref': case 'empty_aggregate_literal': case 'comment':
         return;
     }
-    for (let i = n.namedChildCount - 1; i >= 0; i--) stack.push(n.namedChild(i)!);
+    for (const c of [...n.namedChildren].reverse()) stack.push(c);
   }
 
   /** The structured parts of a `"""` string (§4.7.1). */
@@ -643,11 +649,17 @@ class Walker {
     }
   }
 
+  /** The offset last asked for and its column: a long line is not read again for each comment on it. */
+  private lastColumn = { offset: 0, column: 0 };
+
   /** The UTF-16 column of an offset. */
   private column(offset: number): number {
+    const last = this.lastColumn;
     let i = offset;
-    while (i > 0 && this.text.charCodeAt(i - 1) !== 10 && this.text.charCodeAt(i - 1) !== 13) i--;
-    return offset - i;
+    while (i > 0 && i !== last.offset && this.text.charCodeAt(i - 1) !== 10 && this.text.charCodeAt(i - 1) !== 13) i--;
+    const column = offset - i + (i === last.offset ? last.column : 0);
+    this.lastColumn = { offset, column };
+    return column;
   }
 
   private startsLine(offset: number): boolean {
@@ -811,7 +823,9 @@ class Walker {
   /** The `body*` items of a constraint declaration, as constraints. */
   private constraintBody(n: Node): void {
     this.withFlags(RefFlag.CONSTRAINT, () => {
-      for (const c of n.childrenForFieldName('body')) if (c.isNamed) this.visit(c);
+      const first = n.childForFieldName('body');
+      // the body is all that is left from its first item on
+      for (const c of n.namedChildren) if (first && c.startIndex >= first.startIndex && c.type !== 'comment') this.visit(c);
     });
   }
 
@@ -1438,8 +1452,7 @@ class Walker {
       const comps: ChainPart[] = t.childrenForFieldName('component').map((c) => ({ name: c.childForFieldName('name') ?? c, ns: false, after: c.namedChildren.filter((x) => x.type === 'domain_open_range_list') }));
       const action = t.childForFieldName('action');
       const field = t.childForFieldName('field');
-      const elem = action?.childForFieldName('name');
-      const typeParts: ChainPart[] = action ? [...this.scopeParts(action), { name: elem?.childForFieldName('name') ?? elem ?? action, ns: false, after: [elem?.childForFieldName('arguments') ?? null] }] : [];
+      const typeParts: ChainPart[] = action ? this.scopeParts(action).map((p, i, all) => ({ ...p, ns: i < all.length - 1 })) : []; // the last is the name itself
       const tail: ChainPart[] = [...typeParts, ...(field ? [{ name: field, ns: false, after: [] }] : [])];
       if (typeParts.length > 1 || action?.childForFieldName('global')) {
         if (comps.length) this.chain(comps, Role.BIND, 0);

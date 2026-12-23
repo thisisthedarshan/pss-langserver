@@ -95,15 +95,15 @@ export function docCompletion(file: FileId, s: FileSummary, text: string, commen
   void file;
   const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
   const before = text.slice(lineStart, offset);
-  const word = /[A-Za-z0-9_]*$/.exec(before)![0];
+  const word = /(?<![A-Za-z0-9_])[A-Za-z0-9_]*$/.exec(before)![0];
   const replace = { start: offset - word.length, end: offset + (/^[A-Za-z0-9_]*/.exec(text.slice(offset))![0].length) };
   const items: CompletionItem[] = [];
-  const named = /[@\\](param|arg|tparam)(?:\s*\[[^\]]*\])?\s+[A-Za-z0-9_]*$/.exec(before);
+  const named = /[@\\](param|arg|tparam)(?:\s*\[[^\]@\\]*\])?\s+[A-Za-z0-9_]*$/.exec(before);
   if (named) {
     const d = documented(s, text, comment);
     if (!d) return [];
     const body = comment.text;
-    const done = new Set([...body.matchAll(/[@\\](?:param|arg|tparam)(?:\s*\[[^\]]*\])?\s+([A-Za-z_]\w*)/g)].map((m) => m[1]!));
+    const done = new Set([...body.matchAll(/[@\\](?:param|arg|tparam)(?:\s*\[[^\]@\\]*\])?\s+([A-Za-z_]\w*)/g)].map((m) => m[1]!));
     const names: { name: string; detail: string }[] = [];
     if (named[1] === 'tparam') {
       for (const r of d.tparams ?? []) names.push({ name: s.decls[r]!.name, detail: 'template parameter' });

@@ -44,6 +44,7 @@ import {
   type Range,
 } from 'vscode-languageserver/node';
 import { TextDocument } from 'vscode-languageserver-textdocument';
+import { otherHost } from './fileList';
 import { asRecord, Formatting } from './formatting';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -94,12 +95,13 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
   const formatting = new Formatting(connection, documents, workspace);
   let initialized = false;
   let configurable = false;
-  let firstFolder: string | undefined;
+  let folders: string[] = [];
 
   /** Applies PSS.primaryFileList: a path, absolute or relative to the first workspace folder. */
   const primaryFromSettings = (pss: unknown): void => {
     const v = asRecord(pss).primaryFileList;
-    workspace.setPrimaryList(typeof v === 'string' && v.trim() !== '' ? path.resolve(firstFolder ?? '.', v.trim()) : undefined);
+    const list = typeof v === 'string' && v.trim() !== '' ? path.resolve(folders[0] ?? '.', v.trim()) : undefined;
+    workspace.setPrimaryList(list !== undefined && otherHost(list, folders) ? undefined : list);
   };
   const pullSettings = (): void => {
     if (configurable) void connection.workspace.getConfiguration({ section: 'PSS' }).then(primaryFromSettings, () => undefined);
@@ -137,7 +139,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
   let refreshTokens = false;
   let bitEdits: BitEditOption | undefined;
   connection.onInitialize((params: InitializeParams): InitializeResult => {
-    const folders = (params.workspaceFolders ?? []).map((f) => fileURLToPath(f.uri));
+    folders = (params.workspaceFolders ?? []).map((f) => fileURLToPath(f.uri));
     if (!folders.length && params.rootUri) folders.push(fileURLToPath(params.rootUri));
     watchDynamic = !!params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration;
     snippets = params.capabilities.textDocument?.completion?.completionItem?.snippetSupport ?? false;
@@ -147,7 +149,6 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     bitEdits = bitEditOption(params);
     formatting.initialize(params);
     configurable = !!params.capabilities.workspace?.configuration;
-    firstFolder = folders[0];
     opts.onInitialize?.(params);
     const legend = semanticTokensLegend(workspace.standardTokenTypes);
     workspace.start(folders).catch((e: Error) => connection.console.error(`indexing failed: ${e.stack}`));
@@ -203,7 +204,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     const h = workspace.engine.hover(file, where.offset, link);
     if (!h) return null;
     // only the server's own links stay live: any in text from the files (a doc comment) are made inert
-    const contents = h.links ? h.contents : { ...h.contents, value: inertCommandLinks(h.contents.value) };
+    const contents = h.links ? h.contents : { ...h.contents, value: inertMarkdown(h.contents.value) };
     return { contents, range: workspace.rangeOf(file, h.range.start, h.range.end) };
   });
 
@@ -221,7 +222,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
           label: i.label,
           kind: i.kind,
           ...(i.detail !== undefined ? { detail: i.detail } : {}),
-          ...(i.documentation ? { documentation: { ...i.documentation, value: inertCommandLinks(i.documentation.value) } } : {}),
+          ...(i.documentation ? { documentation: { ...i.documentation, value: inertMarkdown(i.documentation.value) } } : {}),
           sortText: i.sortText,
           ...(i.filterText !== undefined ? { filterText: i.filterText } : {}),
           ...(i.data ? { data: i.data } : {}),
@@ -237,7 +238,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     const data = item.data as { file?: unknown; row?: unknown } | undefined;
     if (typeof data?.file !== 'number' || typeof data.row !== 'number') return item;
     const doc = workspace.engine.completionDoc({ file: data.file, row: data.row });
-    return doc ? { ...item, documentation: { kind: 'markdown', value: inertCommandLinks(doc) } } : item;
+    return doc ? { ...item, documentation: { kind: 'markdown', value: inertMarkdown(doc) } } : item;
   });
 
   connection.onSignatureHelp(async (p): Promise<SignatureHelp | null> => {
@@ -246,7 +247,7 @@ export function startServer(connection: Connection, opts: ServerOptions = {}): S
     const help = where && workspace.engine.signatureHelp(where.file, where.offset);
     if (!help) return null;
     const inert = <T extends { documentation?: string | MarkupContent }>(x: T): T =>
-      typeof x.documentation === 'object' ? { ...x, documentation: { ...x.documentation, value: inertCommandLinks(x.documentation.value) } } : x;
+      typeof x.documentation === 'object' ? { ...x, documentation: { ...x.documentation, value: inertMarkdown(x.documentation.value) } } : x;
     return { ...help, signatures: help.signatures.map((sig) => ({ ...inert(sig), parameters: sig.parameters?.map(inert) })) };
   });
 
@@ -349,12 +350,23 @@ export function bitLink(o: BitEditOption, uri: string, rangeOf: (start: number, 
   };
 }
 
+/** A character as Markdown or HTML may write it: itself, `&#99;` or `&#x63;`. */
+const written = (c: string): string => {
+  const codes = [...new Set([c.toLowerCase(), c.toUpperCase()])].map((x) => x.charCodeAt(0));
+  return `(?:${c}|&#0*(?:${codes.join('|')})(?!\\d);?|&#x0*(?:${codes.map((x) => x.toString(16)).join('|')})(?![\\da-f]);?)`;
+};
+/** Tabs and line breaks, which a URL reader drops, between the letters of `command:`; the colon may be escaped. */
+const DROPPED = '(?:[\\t\\r\\n]|&tab;|&newline;|&#0*(?:9|10|13)(?!\\d);?|&#x0*[9ad](?![\\da-f]);?)*';
+const COMMAND = new RegExp([...'command'].map(written).join(DROPPED) + DROPPED + `(\\\\?(?:${written(':')}|&colon;))`, 'gi');
+
 /**
- * Markdown with its `command:` links made inert: a link in a doc comment
- * must not run a command when the editor trusts the server's own links.
+ * Markdown from the files, with a zero-width space where it would start a
+ * `command:` link (a link in a doc comment must not run a command when the
+ * editor trusts the server's own links) or an image (which the editor would
+ * fetch as soon as the hover opens). Letters may be written as entities.
  */
-export function inertCommandLinks(md: string): string {
-  return md.replace(/(\]\(\s*<?|\]:\s*<?|<|href\s*=\s*["']?)(\s*)command:/gi, '$1$2command%3A');
+export function inertMarkdown(md: string): string {
+  return md.replace(COMMAND, (m, colon: string) => m.slice(0, -colon.length) + '\u200b' + colon).replace(/!(?=\[)|<(?=img\b)/gi, '$&\u200b');
 }
 
 /** A snippet as plain text, for clients without snippet support: placeholders keep their default text. */
@@ -365,9 +377,9 @@ export function plainSnippet(text: string): string {
     if (c === '\\' && i + 1 < text.length) {
       out += text[++i];
     } else if (c === '$') {
-      const m = /^\$(?:(\d+)|\{(\d+)(?::([^}]*))?\}|\{(\d+)\|([^|,}]*)[^}]*\})/.exec(text.slice(i));
+      const m = /^\$(?:(\d+)|\{(\d+)(?::((?:\\.|[^}\\])*))?\}|\{(\d+)\|([^|,}]*)[^}]*\})/.exec(text.slice(i));
       if (m) {
-        out += m[3] ?? m[5] ?? '';
+        out += m[3]?.replace(/\\(.)/g, '$1') ?? m[5] ?? '';
         i += m[0].length - 1;
       } else out += c;
     } else out += c;

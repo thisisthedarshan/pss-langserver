@@ -25,27 +25,26 @@ export const MAX_SYNTAX_DIAGNOSTICS = 100;
 
 /** Adds a diagnostic for each `ERROR` and `MISSING` node, descending only where `hasError` says to. */
 export function collectDiagnostics(root: Node, text: string, out: SyntaxDiagnostic[]): void {
-  const go = (n: Node): void => {
-    if (out.length >= MAX_SYNTAX_DIAGNOSTICS) return;
+  // A stack, not recursion: code can be nested deeper than calls can. Each node comes with the innermost body it is in.
+  const stack: [Node, Context | undefined][] = [[root, undefined]];
+  while (stack.length && out.length < MAX_SYNTAX_DIAGNOSTICS) {
+    const [n, ctx] = stack.pop()!;
     if (n.isMissing) {
       const what = n.type.length === 1 || /^[^a-z]/.test(n.type) ? `'${n.type}'` : n.type.replace(/_/g, ' ');
       out.push({ start: n.startIndex, end: n.endIndex, severity: 1, code: 'missing', message: `Missing ${what}` });
-      return;
+      continue;
     }
     if (n.isError) {
       const known = explain(n, text);
       if (known) {
         out.push(known);
-        return;
+        continue;
       }
-      out.push(syntaxError(n, text));
-      for (const c of n.children) if (c.isMissing) go(c);
-      return;
-    }
-    if (!n.hasError) return;
-    for (const c of n.children) go(c);
-  };
-  go(root);
+      out.push(syntaxError(n, text, ctx));
+    } else if (!n.hasError) continue;
+    const inner = CONTEXTS[n.type] ?? ctx;
+    for (const c of [...n.children].reverse()) if (!n.isError || c.isMissing) stack.push([c, inner]);
+  }
   out.sort((a, b) => a.start - b.start);
 }
 
@@ -77,15 +76,6 @@ const CONTEXTS: Record<string, Context> = {
   cross_body: { where: 'in a cross', fits: 'bins or an option setting', words: 'bins illegal_bins ignore_bins option with' },
 };
 
-/** The innermost body an error is in. */
-function contextOf(n: Node): Context | undefined {
-  for (let p = n.parent; p; p = p.parent) {
-    const c = CONTEXTS[p.type];
-    if (c) return c;
-  }
-  return undefined;
-}
-
 /** Edit distance, for "did you mean" (small words only). */
 function distance(a: string, b: string): number {
   const d = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -106,13 +96,12 @@ function distance(a: string, b: string): number {
  * many lines of otherwise valid code the parser skipped), and explained by
  * where it is, what may be written there, and a likely misspelled keyword.
  */
-function syntaxError(n: Node, text: string): SyntaxDiagnostic {
+function syntaxError(n: Node, text: string, ctx: Context | undefined): SyntaxDiagnostic {
   const first = text.slice(n.startIndex, n.endIndex);
   const lineEnd = first.search(/\r?\n/);
-  const line = (lineEnd < 0 ? first : first.slice(0, lineEnd)).replace(/\s+$/, '');
+  const line = (lineEnd < 0 ? first : first.slice(0, lineEnd)).trimEnd();
   const end = n.startIndex + Math.max(1, line.length);
   const near = line.trim().slice(0, 40);
-  const ctx = contextOf(n);
   const word = /^[A-Za-z_]\w*/.exec(near)?.[0];
   let why = '';
   if (near.startsWith('{') && ctx === CONTEXTS.action_body || near.startsWith('{') && ctx === CONTEXTS.component_body || near.startsWith('{') && ctx === CONTEXTS.struct_body) {

@@ -216,9 +216,9 @@ function contentLines(text: string, base: number): { lines: Line[]; isDoc: boole
       while (text[a] === '*' && text[a + 1] !== '/') a++;
     }
     if (inBlock) {
-      const close = text.indexOf('*/', a);
-      if (close >= 0 && close < b) {
-        b = close;
+      const close = text.slice(a, b).indexOf('*/');
+      if (close >= 0) {
+        b = a + close;
         inBlock = false;
         while (b > a && text[b - 1] === '*') b--;
       }
@@ -273,9 +273,8 @@ const META: Record<string, 'line' | 'word' | 'none'> = {
 
 /** The next `@` or `\` at or after `from`, or -1. */
 function nextMark(t: string, from: number): number {
-  const a = t.indexOf('@', from);
-  const b = t.indexOf('\\', from);
-  return a < 0 ? b : b < 0 ? a : a < b ? a : b;
+  for (let i = from; i < t.length; i++) if (t[i] === '@' || t[i] === '\\') return i;
+  return -1;
 }
 
 /** A command at index `i` of `t`: `@` or `\` after white space, `*`, `!`, `/`, `(`, `[` or the start. */
@@ -386,7 +385,7 @@ class Reader {
         this.endParagraph(line.at);
         continue;
       }
-      const fence = /^\s*(`{3,}|~{3,})\s*\{?\.?([\w+#-]*)\}?\s*$/.exec(t);
+      const fence = /^\s*(`{3,}|~{3,})\s*\{?\.?([\w+#-]*)\}?$/.exec(t.trimEnd());
       if (fence) {
         if (this.cur?.free) this.endParagraph(line.at);
         code = { end: new RegExp(`^\\s*${fence[1]![0] === '`' ? '`' : '~'}{${fence[1]!.length},}\\s*$`), lines: [], lang: fence[2] || 'pss', at: line.at, fence: fence[1]! };
@@ -402,7 +401,8 @@ class Reader {
     const last = this.lines[this.lines.length - 1];
     this.endParagraph(last ? last.at + last.text.length : 0);
     this.finish();
-    this.doc.refs.sort((a, b) => a.start - b.start);
+    // a name of a `@see` that is also in an inline command (`@see @ref x`) counts once
+    this.doc.refs = this.doc.refs.sort((a, b) => a.start - b.start).filter((r, i, all) => r.kind !== 'see' || r.start !== all[i - 1]?.start);
     return this.doc;
   }
 
@@ -447,7 +447,7 @@ class Reader {
       // Outside a @param paragraph a hint is the declaration's, in its description only (not in @return, @note...).
       if (HINT.has(name) && (forParams || !this.cur || this.cur.free || this.cur.brief)) {
         const ws = /^[ \t]*/.exec(t.slice(after))![0].length;
-        const v = (name === 'range' ? RANGE : VALUE).exec(t.slice(after + ws));
+        const v = (name === 'range' ? RANGE : VALUE).exec(t.slice(after + ws, after + ws + 1000));
         if (!v) continue;
         // There a range needs two bounds or brackets, so that prose (`@range is unknown`) stays prose.
         if (!forParams && name === 'range' && !/^[[(]/.test(v[0]) && !BOUNDS.test(v[0])) continue;
@@ -553,7 +553,7 @@ class Reader {
       case 'param':
       case 'tparam': {
         let direction: DocParam['direction'];
-        const d = /^\[([^\]\n]*)\]/.exec(t.slice(j));
+        const d = /^\[([^\]\n]*)\]/.exec(t.slice(j, j + 100));
         if (d) {
           const w = d[1]!.toLowerCase().replace(/[\s,]+/g, '');
           direction = w === 'in' ? 'in' : w === 'out' ? 'out' : w === 'inout' || w === 'outin' ? 'inout' : undefined;
@@ -672,7 +672,7 @@ class Reader {
       } else details.push(this.render(f.parts, false, true).md);
     }
     if (this.explicitBrief.length) this.doc.brief = this.explicitBrief.join(' ');
-    this.doc.brief = this.doc.brief.replace(/[ \t]*\n[ \t]*/g, ' ');
+    this.doc.brief = this.doc.brief.replace(/(?<![ \t])[ \t]*\n[ \t]*/g, ' ');
     this.doc.details = details.filter(Boolean).join('\n\n');
   }
 
@@ -712,7 +712,7 @@ class Reader {
         continue;
       }
       const name = word.replace(/\(\)$/, '');
-      if (!this.doc.refs.some((r) => r.start === at + i)) this.doc.refs.push({ kind: 'see', name, start: at + i, end: at + i + name.length });
+      this.doc.refs.push({ kind: 'see', name, start: at + i, end: at + i + name.length });
       i += word.length - 1;
     }
   }
@@ -753,7 +753,7 @@ class Reader {
             rep = '';
             break;
           }
-          const core = /^(.*?)([.,;:!?)\]]*)$/.exec(w.w)!;
+          const core = /^(.*?)((?<![.,;:!?)\]])[.,;:!?)\]]*)$/.exec(w.w)!;
           const body = core[1] || w.w;
           const tail = core[1] ? core[2]! : '';
           const mark = name === 'b' ? '**' : name === 'c' || name === 'p' ? '`' : '*';

@@ -69,16 +69,21 @@ function num(v: ConstVal): bigint | number | undefined {
   return undefined;
 }
 
+/** Results over this many bits are not computed: no width, size or address needs them, and nested powers would not end. */
+const MAX_BITS = 1 << 18;
+/** The size of a value, in bits, up to three too many. */
+const bits = (v: bigint): number => v.toString(16).length * 4;
+
 function arith(op: string, a: bigint | number, b: bigint | number): ConstVal | undefined {
   if (typeof a === 'bigint' && typeof b === 'bigint') {
     switch (op) {
       case '+': return a + b;
       case '-': return a - b;
-      case '*': return a * b;
+      case '*': return bits(a) + bits(b) > MAX_BITS ? undefined : a * b;
       case '/': return b === 0n ? undefined : a / b;
       case '%': return b === 0n ? undefined : a % b;
-      case '**': return b < 0n || b > 4096n ? undefined : a ** b;
-      case '<<': return b < 0n || b > 4096n ? undefined : a << b;
+      case '**': return b < 0n || b > 4096n || bits(a) * Number(b) > MAX_BITS ? undefined : a ** b;
+      case '<<': return b < 0n || b > 4096n || bits(a) > MAX_BITS ? undefined : a << b;
       case '>>': return b < 0n ? undefined : a >> b;
       case '&': return a & b;
       case '|': return a | b;

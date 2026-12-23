@@ -132,7 +132,7 @@ function leadingComment(text: string): [number, number] | undefined {
   }
   if (!text.startsWith('//', a)) return undefined;
   const line = /^(?:[ \t]*\/\/[^\n]*(?:\r?\n|$))+/.exec(text.slice(a))!;
-  return [a, a + line[0].replace(/\s+$/, '').length];
+  return [a, a + line[0].trimEnd().length];
 }
 
 const KIND_WORD: Partial<Record<Decl['kind'], string>> = {

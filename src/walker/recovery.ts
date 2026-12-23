@@ -146,7 +146,7 @@ function errorSpots(root: Node): number[] {
     const n = stack.pop()!;
     if (n.isMissing) spots.add(n.startIndex);
     else if (n.isError && n.startIndex > root.startIndex) spots.add(n.startIndex);
-    if (n.hasError) for (let i = n.childCount - 1; i >= 0; i--) stack.push(n.child(i)!);
+    if (n.hasError) for (const c of n.children) stack.push(c); // not child(i): it counts from the first child each time
   }
   return [...spots].sort((a, b) => a - b);
 }

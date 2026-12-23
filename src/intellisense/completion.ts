@@ -820,7 +820,7 @@ export class Completer {
       rank: RANK.converts,
       kind: CompletionItemKind.Snippet,
       detail: `${tname} literal`,
-      insert: `{${fields.map((f, i) => `.${f} = \${${i + 1}}`).join(', ')}}`,
+      insert: `{${fields.map((f, i) => `.${literal(f)} = \${${i + 1}}`).join(', ')}}`,
       snippet: true,
       filter: this.c.prefix || '{',
     });
@@ -897,7 +897,7 @@ export class Completer {
       const required = params.filter((p) => !p.default);
       // A call that is a whole statement ends with ';' (unless one is already there).
       const semi = statement && !/^\s*;/.test(this.c.original.slice(this.c.end)) ? ';' : '';
-      const insert = this.callFollows() ? undefined : `${name}(${required.map((p, i) => `\${${i + 1}:${p.name}}`).join(', ')})${semi}$0`;
+      const insert = this.callFollows() ? undefined : `${literal(name)}(${required.map((p, i) => `\${${i + 1}:${literal(p.name)}}`).join(', ')})${semi}$0`;
       return {
         label: name,
         rank,
@@ -965,6 +965,9 @@ export class Completer {
       }));
   }
 }
+
+/** A name as snippet text: an escaped identifier may hold `$`, `}` and `\`. */
+const literal = (name: string): string => name.replace(/[\\$}]/g, '\\$&');
 
 function subsequence(needle: string, hay: string): boolean {
   let i = 0;

@@ -27,6 +27,7 @@ src/top.pss  src/env.pss
 - A path ending in `.f` or `.psf`, or one after `-f`/`-F`, includes that list; a cycle is broken. Problems with a list go to the server's log.
 - Relative paths are relative to the list that names them. Paths may be quoted.
 - `$VAR` and `${VAR}` come from the server's environment. A path that uses a variable that is not set is skipped.
+- A path on another computer (`\\host\share`) is skipped, unless the list is there too or the path starts with a variable that is set to that share.
 - `//` and `#` start a comment. Paths that do not end in `.pss` (C or SystemVerilog sources for another tool) and other options are ignored.
 
 Files named by the same list see each other; a list included by another belongs to that project. When there are several top-level lists, each is a project of its own, unless the setting `PSS.primaryFileList` picks one.

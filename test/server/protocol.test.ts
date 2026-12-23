@@ -153,8 +153,8 @@ test('number hover: bit links only for a client that asks, with its token; comma
     ]);
     // the doc comment's links no longer name a command
     const doc = await hover(c, uri, 11);
-    assert.match(doc, /\]\(command%3Apss\.number\.flipBit/);
-    assert.match(doc, /<command%3Ax>/);
+    assert.match(doc, /\]\(command\u200b:pss\.number\.flipBit/);
+    assert.match(doc, /<command\u200b:x>/);
     assert.doesNotMatch(doc, /command:/);
   } finally {
     await c.close();

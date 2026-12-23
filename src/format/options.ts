@@ -22,6 +22,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { readText } from '../readText';
 
 export interface FormatOptions {
   tabspaces: number;
@@ -62,7 +63,11 @@ export function loadConfigFile(startDir: string): Record<string, unknown> | unde
 
 export function readConfig(file: string): Record<string, unknown> {
   let v: unknown;
-  try { v = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`${file}: ${(e as Error).message}`); }
+  try {
+    const text = readText(file);
+    if (text === undefined) throw new Error('not a regular file, or over 2 MB');
+    v = JSON.parse(text);
+  } catch (e) { throw new Error(`${file}: ${(e as Error).message}`); }
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`${file}: expected a JSON object`);
   return v as Record<string, unknown>;
 }

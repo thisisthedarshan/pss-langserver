@@ -51,7 +51,7 @@ export function formatFileHeader(content: string, fileName: string, creationDate
     const header = content.match(headerRegex)![0];
     const headerLines = header
       .replace(/^\/\*\*\s*\n/, '')
-      .replace(/\s*\*\/\s*$/, '')
+      .trimEnd().slice(0, -2).trimEnd() // the closing */
       .split('\n')
       .map(line => line.replace(/^\s*\*\s?/, ''))
       .filter(line => line !== '');
@@ -89,7 +89,7 @@ export function formatFileHeader(content: string, fileName: string, creationDate
       ' */'
     ].join('\n') + '\n';
 
-    return content.replace(headerRegex, newHeader);
+    return content.replace(headerRegex, () => newHeader); // a function: `$&` in the header is text
   }
 
   const newHeader = `/**

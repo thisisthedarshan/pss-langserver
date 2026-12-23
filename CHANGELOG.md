@@ -7,10 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The release workflow builds and tests the package in one job and stages it on npm in another, and names the actions it uses by commit.
+- `SECURITY.md` says how to report a vulnerability.
+
 ### Fixed
 
 - The `bin` paths in `package.json` are written the way npm stores them, so publishing no longer warns that they were "invalid and removed" (they never were). The lock file lists `pss-format` too.
 - `--version` gives the copyright as 2025-2026.
+- The file header: `$&`, `$'` and the like in a header or an author name stay as written. They copied parts of the file into it.
+- File lists: a list included several times is read once, lists nested more than 100 deep stop with a problem in the log, and a path on another computer (`\\host\share`) is skipped unless the list is there too, or the path starts with a variable that is set to that share. The same goes for `PSS.primaryFileList`.
+- Files that are not regular files (devices, pipes) or are over 2 MB are skipped, in file lists, `.pss` files and the formatter's configuration. The server waited for some of them forever.
+- Constants: a power, a shift or a product of more than 262144 bits is left without a value, and the bits of a number are shown up to 4096. Larger ones stopped the server for a long time.
+- Formatting a long expression with `wrapAt` set, and formatting code with many open brackets, takes time in proportion to its length. An expression of 2000 operands took minutes.
+- Doc comments, type names with many `::`, long lines with many comments, annotated constraints and code with many syntax errors are read in time proportional to their length, and completion in long doc comments is quick.
+- Code nested many thousands of levels deep can be formatted, and its syntax errors are reported. Both ended in an internal error.
+- Hover: links in doc comments that run editor commands, and images, show as text, however they are written.
+- Completion: `$`, `}` and `\` in the name of an escaped identifier are inserted as written.
 
 ## [0.5.0] - 2026-12-21
 
